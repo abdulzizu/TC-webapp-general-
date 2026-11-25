@@ -19,7 +19,6 @@ const SORT_OPTIONS = [
   { value: "new", label: "Newest first" },
   { value: "price-asc", label: "Price: Low to High" },
   { value: "price-desc", label: "Price: High to Low" },
-  { value: "availability", label: "Available first" },
 ];
 
 function ShopContent() {
@@ -109,12 +108,19 @@ function ShopContent() {
     result = result.filter((p) => p.price >= priceRange[0] && p.price <= priceRange[1]);
     if (availableOnly) result = result.filter((p) => p.available && p.tag !== "SOLD");
 
-    switch (sort) {
-      case "price-asc": return result.sort((a, b) => a.price - b.price);
-      case "price-desc": return result.sort((a, b) => b.price - a.price);
-      case "availability": return result.sort((a, b) => (a.tag === "SOLD" ? 1 : 0) - (b.tag === "SOLD" ? 1 : 0));
-      default: return result.sort((a, b) => b.id - a.id);
-    }
+    // Sold items always sit at the end, whichever sort is chosen, so a first-time
+    // visitor sees buyable pieces first. (Sold items stay listed as proof pieces go fast.)
+    const ordered = (() => {
+      switch (sort) {
+        case "price-asc": return result.sort((a, b) => a.price - b.price);
+        case "price-desc": return result.sort((a, b) => b.price - a.price);
+        default: return result.sort((a, b) => b.id - a.id); // newest first (also handles old ?sort=availability links)
+      }
+    })();
+    return [
+      ...ordered.filter((p) => p.tag !== "SOLD"),
+      ...ordered.filter((p) => p.tag === "SOLD"),
+    ];
   }, [products, query, selectedCategory, selectedSub, selectedSizes, selectedColours, priceRange, availableOnly, sort, activeGroup]);
 
   function clearFilters() {
@@ -123,6 +129,11 @@ function ShopContent() {
     setAvailableOnly(false); setSort("new"); setVisibleCount(16);
     router.push("/shop");
   }
+
+  // Number of active filters (not counting the search box), shown on the mobile Filters button.
+  const activeFilterCount =
+    (selectedCategory ? 1 : 0) + (selectedSub ? 1 : 0) + selectedSizes.length + selectedColours.length +
+    (availableOnly ? 1 : 0) + (priceRange[0] > 0 || priceRange[1] < maxPrice ? 1 : 0);
 
   const hasFilters = query || selectedCategory || selectedSub || selectedSizes.length || selectedColours.length || availableOnly || priceRange[0] > 0 || priceRange[1] < maxPrice;
 
@@ -188,13 +199,18 @@ function ShopContent() {
           {/* Sort + mobile filter toggle */}
           <div className="flex items-center justify-between mb-5 gap-3">
             <button
-              className="lg:hidden flex items-center gap-2 text-sm font-semibold border border-gray-200 rounded-full px-4 py-2 hover:border-[#1a6b2f] transition-colors"
+              className={`lg:hidden flex items-center gap-2 text-sm font-semibold border rounded-full px-4 py-2 hover:border-[#1a6b2f] transition-colors ${activeFilterCount > 0 ? "border-[#1a6b2f] text-[#1a6b2f]" : "border-gray-200"}`}
               onClick={() => setFiltersOpen(true)}
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
               </svg>
-              Filters {hasFilters ? "•" : ""}
+              Filters
+              {activeFilterCount > 0 && (
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#1a6b2f] text-white text-[10px] font-bold flex items-center justify-center">
+                  {activeFilterCount}
+                </span>
+              )}
             </button>
             <div className="ml-auto flex items-center gap-2">
               <label htmlFor="sort" className="text-sm text-gray-500 hidden sm:block">Sort:</label>
