@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { adminDelete } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
 type Lead = {
@@ -53,7 +54,7 @@ export default function AdminLeadsPage() {
 
   async function handleDelete(id: string) {
     if (!confirm("Remove this lead?")) return;
-    const { error } = await supabase.from("temp_leads").delete().eq("id", id);
+    const { error } = await adminDelete("temp_leads", id);
     if (error) { alert("Failed to remove: " + error.message); return; }
     setLeads((prev) => prev.filter((l) => l.id !== id));
   }

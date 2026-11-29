@@ -118,6 +118,7 @@ The admin dashboard (`src/app/admin/`) has these sections: `analytics` (drop per
 - `POST /api/reviews/submit` — public, rate-limited; saves a pending review after checking the order exists.
 - `POST /api/account/link-orders` — signed-in customers; attaches earlier guest orders (same email or saved phone) to their account.
 - `POST/PATCH/DELETE /api/admin/products` — admin only; all product creates, edits (including whole-drop release) and deletes. Shoppers still read products directly.
+- `POST /api/admin/data` — admin only; writes to store_settings, shipping_zones, discount_codes, drops, upcoming_drops, featured_products and deletes of temp_leads (fixed allow-list of tables and operations).
 - `GET/PATCH /api/admin/orders` — admin only; all order reads and status changes for the dashboard (delivered side effects: hide products, review email).
 - `POST /api/orders/confirm`, `POST /api/reviews/request` — email senders, internal only (require an `x-internal-token` header that only our server can produce).
 - `GET /api/payments/verify` — verify a payment, update order status, fire confirmation email

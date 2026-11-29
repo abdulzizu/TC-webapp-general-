@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { adminInsert, adminUpdate, adminDelete } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
 type Discount = {
@@ -170,9 +171,9 @@ export default function AdminDiscountsPage() {
 
     let error;
     if (creating) {
-      ({ error } = await supabase.from("discount_codes").insert(payload));
+      ({ error } = await adminInsert("discount_codes", payload));
     } else if (editing) {
-      ({ error } = await supabase.from("discount_codes").update(payload).eq("id", editing.id));
+      ({ error } = await adminUpdate("discount_codes", editing.id, payload));
     }
     if (error) { alert("Error: " + error.message); setSaving(false); return; }
     setSaving(false);
@@ -182,13 +183,13 @@ export default function AdminDiscountsPage() {
 
   async function handleDelete(id: number) {
     if (!confirm("Delete this discount code?")) return;
-    const { error } = await supabase.from("discount_codes").delete().eq("id", id);
+    const { error } = await adminDelete("discount_codes", id);
     if (error) { alert("Delete failed: " + error.message); return; }
     loadDiscounts();
   }
 
   async function toggleActive(d: Discount) {
-    await supabase.from("discount_codes").update({ active: !d.active }).eq("id", d.id);
+    await adminUpdate("discount_codes", d.id, { active: !d.active });
     loadDiscounts();
   }
 

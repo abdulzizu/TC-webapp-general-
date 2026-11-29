@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { updateProduct, updateDropProducts } from "@/lib/admin-products-api";
+import { adminInsert, adminUpdate } from "@/lib/admin-data-api";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { Suspense } from "react";
@@ -76,12 +77,12 @@ function NewDropContent() {
     if (!name.trim()) return;
     setSaving(true);
 
-    const { data, error } = await supabase.from("drops").insert({
+    const { data, error } = await adminInsert("drops", {
       name: name.trim(),
       description: description.trim() || null,
       status: "draft",
       scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
-    }).select("id").single();
+    });
 
     if (error || !data) {
       alert("Error creating drop: " + (error?.message ?? "Unknown"));
@@ -89,7 +90,7 @@ function NewDropContent() {
       return;
     }
 
-    setDropId(data.id);
+    setDropId(Number(data.id));
     setSaving(false);
     setStep("products");
   }
@@ -97,11 +98,11 @@ function NewDropContent() {
   async function handleUpdateDrop() {
     if (!dropId) return;
     setSaving(true);
-    const { error } = await supabase.from("drops").update({
+    const { error } = await adminUpdate("drops", dropId, {
       name: name.trim(),
       description: description.trim() || null,
       scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
-    }).eq("id", dropId);
+    });
     if (error) { alert("Error: " + error.message); }
     setSaving(false);
   }
@@ -126,10 +127,10 @@ function NewDropContent() {
     // Keep drop_id so analytics can trace which products belonged to this drop.
     const { error: prodError } = await updateDropProducts(dropId, { available: true, tag: "NEW", visible_at: new Date().toISOString() });
     if (prodError) { alert("Error releasing products: " + prodError.message); setSaving(false); return; }
-    const { error } = await supabase.from("drops").update({
+    const { error } = await adminUpdate("drops", dropId, {
       status: "live",
       released_at: new Date().toISOString(),
-    }).eq("id", dropId);
+    });
     if (error) { alert("Error updating drop status: " + error.message); setSaving(false); return; }
 
     // Notify users whose wishlist keywords match the new products
@@ -146,10 +147,10 @@ function NewDropContent() {
   async function scheduleDrop() {
     if (!dropId || !scheduledAt) return;
     setSaving(true);
-    const { error } = await supabase.from("drops").update({
+    const { error } = await adminUpdate("drops", dropId, {
       status: "scheduled",
       scheduled_at: new Date(scheduledAt).toISOString(),
-    }).eq("id", dropId);
+    });
     if (error) { alert("Error scheduling: " + error.message); setSaving(false); return; }
     setSaving(false);
     router.push("/admin/drops");

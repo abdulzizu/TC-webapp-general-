@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { adminUpdate } from "@/lib/admin-data-api";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 
@@ -52,7 +53,7 @@ export default function AdminFeaturedPage() {
   async function handleSave() {
     if (!editing) return;
     setSaving(true);
-    const { error } = await supabase.from("featured_products").update({
+    const { error } = await adminUpdate("featured_products", editing.id, {
       label: form.label,
       price: form.price,
       size: form.size,
@@ -60,7 +61,7 @@ export default function AdminFeaturedPage() {
       image_url: form.image_url,
       display_order: form.display_order,
       product_id: form.product_id ? Number(form.product_id) : null,
-    }).eq("id", editing.id);
+    });
 
     if (error) { alert("Error: " + error.message); setSaving(false); return; }
     setSaving(false);

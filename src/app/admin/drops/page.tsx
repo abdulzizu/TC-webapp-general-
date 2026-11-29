@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { adminInsert, adminUpdate, adminDelete } from "@/lib/admin-data-api";
 import { updateDropProducts } from "@/lib/admin-products-api";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -85,9 +86,9 @@ export default function AdminDropsPage() {
     const payload = { ...form };
     let error;
     if (creating) {
-      ({ error } = await supabase.from("upcoming_drops").insert(payload));
+      ({ error } = await adminInsert("upcoming_drops", payload));
     } else if (editing) {
-      ({ error } = await supabase.from("upcoming_drops").update(payload).eq("id", editing.id));
+      ({ error } = await adminUpdate("upcoming_drops", editing.id, payload));
     }
     if (error) { alert("Error: " + error.message); setSaving(false); return; }
     setSaving(false);
@@ -97,7 +98,7 @@ export default function AdminDropsPage() {
 
   async function handleDelete(id: number) {
     if (!confirm("Delete this drop?")) return;
-    const { error } = await supabase.from("upcoming_drops").delete().eq("id", id);
+    const { error } = await adminDelete("upcoming_drops", id);
     if (error) { alert("Delete failed: " + error.message); return; }
     loadDrops();
   }
@@ -199,7 +200,7 @@ export default function AdminDropsPage() {
                       // Unassign products from this drop
                       await updateDropProducts(drop.id, { drop_id: null });
                       // Delete the drop
-                      await supabase.from("drops").delete().eq("id", drop.id);
+                      await adminDelete("drops", drop.id);
                       loadDrops();
                     }}
                     className="text-xs text-red-400 hover:text-red-600 font-semibold"

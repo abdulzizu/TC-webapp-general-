@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { adminSetting } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
 function FreeShippingSettings() {
@@ -16,7 +17,7 @@ function FreeShippingSettings() {
 
   async function handleSave() {
     setSaving(true);
-    const { error } = await supabase.from("store_settings").upsert({ key: "free_shipping_threshold", value: threshold, updated_at: new Date().toISOString() }, { onConflict: "key" });
+    const { error } = await adminSetting("free_shipping_threshold", threshold);
     setSaving(false);
     if (error) { alert("Error: " + error.message); return; }
     setSaved(true);
@@ -77,8 +78,8 @@ function DropDaySettings() {
 
   async function handleSave() {
     setSaving(true);
-    await supabase.from("store_settings").upsert({ key: "drop_day", value: day, updated_at: new Date().toISOString() }, { onConflict: "key" });
-    const { error } = await supabase.from("store_settings").upsert({ key: "drop_time", value: hour, updated_at: new Date().toISOString() }, { onConflict: "key" });
+    await adminSetting("drop_day", day);
+    const { error } = await adminSetting("drop_time", hour);
     setSaving(false);
     if (error) { alert("Error: " + error.message); return; }
     setSaved(true);
@@ -149,10 +150,7 @@ function MarqueeSettings() {
 
   async function handleSave() {
     setSaving(true);
-    const { error } = await supabase.from("store_settings").upsert(
-      { key: "marquee_items", value: JSON.stringify(items), updated_at: new Date().toISOString() },
-      { onConflict: "key" }
-    );
+    const { error } = await adminSetting("marquee_items", JSON.stringify(items));
     setSaving(false);
     if (error) { alert("Error: " + error.message); return; }
     setSaved(true);

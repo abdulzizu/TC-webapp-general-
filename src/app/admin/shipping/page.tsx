@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { adminInsert, adminUpdate, adminDelete } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
 type Zone = {
@@ -69,9 +70,9 @@ export default function AdminShippingPage() {
 
     let error;
     if (creating) {
-      ({ error } = await supabase.from("shipping_zones").insert(payload));
+      ({ error } = await adminInsert("shipping_zones", payload));
     } else if (editing) {
-      ({ error } = await supabase.from("shipping_zones").update(payload).eq("id", editing.id));
+      ({ error } = await adminUpdate("shipping_zones", editing.id, payload));
     }
     if (error) { alert("Error: " + error.message); setSaving(false); return; }
     setSaving(false);
@@ -81,7 +82,7 @@ export default function AdminShippingPage() {
 
   async function handleDelete(id: number) {
     if (!confirm("Delete this shipping zone?")) return;
-    const { error } = await supabase.from("shipping_zones").delete().eq("id", id);
+    const { error } = await adminDelete("shipping_zones", id);
     if (error) { alert("Delete failed: " + error.message); return; }
     loadZones();
   }
