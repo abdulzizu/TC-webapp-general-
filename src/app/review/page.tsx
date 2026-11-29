@@ -30,35 +30,23 @@ function ReviewContent() {
 
     setSubmitting(true);
 
-    // Verify order exists
-    const { data: order } = await supabase
-      .from("orders")
-      .select("order_id, status")
-      .eq("order_id", orderId.trim().toUpperCase())
-      .single();
-
-    if (!order) {
-      setError("We couldn't find that order ID. Please check and try again.");
-      setSubmitting(false);
-      return;
+    // The server checks the order exists and saves the review (as pending, for moderation).
+    let ok = false;
+    try {
+      const res = await fetch("/api/reviews/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: orderId.trim().toUpperCase(), firstName: firstName.trim(), comment: comment.trim(), photo: photo || null }),
+      });
+      const body = await res.json().catch(() => ({}));
+      ok = res.ok;
+      if (!ok) setError(body.error || "Something went wrong. Please try again.");
+    } catch {
+      setError("Something went wrong. Please try again.");
     }
-
-    // Save review as pending
-    const { error: insertError } = await supabase.from("reviews").insert({
-      order_id: orderId.trim().toUpperCase(),
-      first_name: firstName.trim(),
-      comment: comment.trim(),
-      photo: photo || null,
-      status: "pending",
-      featured: false,
-    });
 
     setSubmitting(false);
-
-    if (insertError) {
-      setError("Something went wrong. Please try again.");
-      return;
-    }
+    if (!ok) return;
 
     setDone(true);
   }

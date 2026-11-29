@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { internalToken } from "@/lib/internal-auth";
 
 export const runtime = "nodejs";
 
@@ -96,7 +97,7 @@ export async function GET(req: NextRequest) {
         try {
           await fetch(`${siteUrl}/api/orders/confirm`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "x-internal-token": internalToken() },
             body: JSON.stringify({
               email: fullOrder.guest_email,
               name: fullOrder.guest_name || "Customer",

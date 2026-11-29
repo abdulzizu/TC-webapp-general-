@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { verifyInternal } from "@/lib/internal-auth";
 
 export const runtime = "nodejs";
 
@@ -8,11 +9,9 @@ export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
   try {
-    // Basic origin check — only allow from our own site
-    const origin = req.headers.get("origin") || req.headers.get("referer") || "";
-    const allowedOrigins = ["thriftcollision.com", "tc-webapp-general.vercel.app", "localhost"];
-    const isAllowed = allowedOrigins.some((o) => origin.includes(o));
-    if (!isAllowed && origin) {
+    // Server-to-server only. The old "origin check" let any request without an Origin header
+    // through, so anyone could send emails from our domain to any address.
+    if (!verifyInternal(req)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

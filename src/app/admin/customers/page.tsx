@@ -34,20 +34,12 @@ export default function AdminCustomersPage() {
 
     if (!profiles) { setLoading(false); return; }
 
-    // Load orders grouped by user. Supabase caps a request at 1000 rows, so page
-    // through everything or customers with older orders show too few orders/spend.
-    const orders: any[] = [];
-    for (let from = 0; ; from += 1000) {
-      const { data } = await supabase
-        .from("orders")
-        .select("order_id, total, status, created_at, user_id")
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(from, from + 999);
-      if (!data || data.length === 0) break;
-      orders.push(...data);
-      if (data.length < 1000) break;
-    }
+    // Orders come from the server (behind the admin login), which pages through all of them.
+    let orders: any[] = [];
+    try {
+      const res = await fetch("/api/admin/orders?view=customers");
+      if (res.ok) orders = (await res.json()).orders;
+    } catch {}
 
     const ordersByUser: Record<string, any[]> = {};
     orders.forEach((o: any) => {

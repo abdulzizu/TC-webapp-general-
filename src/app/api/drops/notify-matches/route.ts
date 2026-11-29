@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { verifyAdmin } from "@/lib/admin-auth";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,8 @@ export const runtime = "nodejs";
 // an ongoing interest until the customer removes it.
 
 export async function POST(req: NextRequest) {
+  // Only the admin dashboard triggers wishlist alerts (drop release / item made live).
+  if (!verifyAdmin(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const { dropId, productIds } = await req.json();
     if (!dropId && (!Array.isArray(productIds) || productIds.length === 0)) {

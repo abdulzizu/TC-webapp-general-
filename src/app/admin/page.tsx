@@ -28,22 +28,13 @@ export default function AdminOverview() {
   useEffect(() => {
     const supabase = createClient();
 
-    // Supabase returns at most 1000 rows per request, so page through all orders.
-    // Without this, Total Orders / Revenue / stockpile alerts silently ignore the oldest orders.
-    async function fetchAllOrders() {
-      const rows: any[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data } = await supabase
-          .from("orders")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: false })
-          .range(from, from + 999);
-        if (!data || data.length === 0) break;
-        rows.push(...data);
-        if (data.length < 1000) break;
-      }
-      return rows;
+    // Orders come from the server (behind the admin login), which pages through all of them.
+    async function fetchAllOrders(): Promise<any[]> {
+      try {
+        const res = await fetch("/api/admin/orders?view=overview");
+        if (res.ok) return (await res.json()).orders as any[];
+      } catch {}
+      return [];
     }
 
     async function load() {

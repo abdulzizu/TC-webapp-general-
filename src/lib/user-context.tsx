@@ -130,29 +130,14 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       profile = newProfile;
     }
 
-    // Link any guest orders to this account (match by phone or email)
-    if (profile?.phone || profile?.email) {
-      const conditions = [];
-      if (profile.phone) conditions.push(`guest_phone.eq.${profile.phone}`);
-      if (profile.email) conditions.push(`guest_phone.eq.${profile.email}`);
-
-      // Update guest orders that have no user_id and match this user's phone
-      if (profile.phone) {
-        await supabase
-          .from("orders")
-          .update({ user_id: uid })
-          .is("user_id", null)
-          .eq("guest_phone", profile.phone);
+    // Link earlier guest orders (same verified email / saved phone) to this account.
+    // Done on the server — the browser must not be able to rewrite who owns an order.
+    try {
+      const { data: { session: s } } = await supabase.auth.getSession();
+      if (s?.access_token) {
+        await fetch("/api/account/link-orders", { method: "POST", headers: { Authorization: `Bearer ${s.access_token}` } });
       }
-      // Also match by email in guest_name field (some checkouts store email there)
-      if (profile.email) {
-        await supabase
-          .from("orders")
-          .update({ user_id: uid })
-          .is("user_id", null)
-          .eq("guest_phone", profile.email);
-      }
-    }
+    } catch {}
 
     const { data: keywordRows } = await supabase
       .from("keywords")
@@ -308,8 +293,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     };
     setUser(updated);
     lsSave(updated);
-
-    await supabase.from("orders").update({ status }).eq("order_id", orderId);
+    // Order status is changed by the admin on the server; the browser only updates its local view.
   }
 
   // ── keywords ────────────────────────────────────────────────

@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Image from "next/image";
-import { createClient } from "@/lib/supabase/client";
 
 type Order = {
   id: string;
@@ -27,12 +26,8 @@ type Order = {
 
 const STATUSES = ["pending", "processing", "stockpiled", "shipped", "delivered", "unsuccessful"];
 
-// Don't send a customer more than one review-request email within this window.
-// Reviews are store-level (not product-level), so one ask per delivery batch is enough.
-const REVIEW_EMAIL_WINDOW_DAYS = 21;
 
 export default function AdminOrdersPage() {
-  const supabase = createClient();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
@@ -43,97 +38,45 @@ export default function AdminOrdersPage() {
   const perPage = 15;
 
   const loadOrders = useCallback(async () => {
-    // Supabase returns at most 1000 rows per request, so page through all orders.
-    // Otherwise the oldest orders silently disappear from the list and from search.
-    const all: any[] = [];
-    for (let from = 0; ; from += 1000) {
-      const { data } = await supabase
-        .from("orders")
-        .select("*, order_items(*)")
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .range(from, from + 999);
-      if (!data || data.length === 0) break;
-      all.push(...data);
-      if (data.length < 1000) break;
-    }
-    setOrders(all as any);
+    // Orders are loaded by the server (behind the admin login), which pages through all of them.
+    try {
+      const res = await fetch("/api/admin/orders?view=orders");
+      if (res.ok) {
+        const body = await res.json();
+        setOrders(body.orders as any);
+      }
+    } catch {}
     setLoading(false);
-  }, [supabase]);
+  }, []);
 
   useEffect(() => { loadOrders(); }, [loadOrders]);
 
   async function updateStatus(orderId: string, newStatus: string) {
     setUpdating(orderId);
-    const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
-    if (error) { alert("Failed to update: " + error.message); setUpdating(null); return; }
-
-    // Auto-hide products from store when order is delivered
-    if (newStatus === "delivered") {
-      const order = orders.find((o) => o.id === orderId);
-      if (order?.order_items) {
-        for (const item of order.order_items) {
-          if (item.product_id) {
-            await supabase.from("products").update({ available: false }).eq("id", item.product_id);
-          }
-        }
+    try {
+      // The server changes the status. When it's "delivered" it also hides the items from the shop
+      // and sends the review request (once per customer per 21 days).
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: orderId, status: newStatus }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert("Failed to update: " + (body.error || "please try again"));
+        setUpdating(null);
+        return;
       }
-
-      // Send a review-request email to the customer (if we have their email),
-      // but only once per REVIEW_EMAIL_WINDOW_DAYS so repeat customers with several
-      // orders delivered around the same time don't get spammed with duplicate asks.
-      let reviewEmailSentAt: string | null = null;
-      if (order?.guest_email) {
-        const windowStart = new Date(Date.now() - REVIEW_EMAIL_WINDOW_DAYS * 24 * 60 * 60 * 1000);
-
-        // Find this customer's other orders: signed-in users match on user_id,
-        // guests match on email (the thing we're emailing anyway).
-        const recentlyEmailed = orders.some((o) => {
-          if (o.id === orderId) return false;
-          const sameCustomer = order.user_id
-            ? o.user_id === order.user_id
-            : (!!order.guest_email && o.guest_email === order.guest_email);
-          if (!sameCustomer) return false;
-          return !!o.review_email_sent_at && new Date(o.review_email_sent_at) >= windowStart;
-        });
-
-        if (!recentlyEmailed) {
-          try {
-            const res = await fetch("/api/reviews/request", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                email: order.guest_email,
-                name: order.guest_name || "there",
-                orderId: order.order_id,
-              }),
-            });
-            if (res.ok) {
-              reviewEmailSentAt = new Date().toISOString();
-              // Persist so future deliveries (this session or later) respect the window.
-              await supabase
-                .from("orders")
-                .update({ review_email_sent_at: reviewEmailSentAt })
-                .eq("id", orderId);
-            }
-          } catch (emailErr) {
-            console.error("Failed to send review request email:", emailErr);
-          }
-        }
-      }
-
       setOrders((prev) =>
         prev.map((o) =>
           o.id === orderId
-            ? { ...o, status: newStatus, review_email_sent_at: reviewEmailSentAt ?? o.review_email_sent_at }
+            ? { ...o, status: newStatus, review_email_sent_at: body.review_email_sent_at ?? o.review_email_sent_at }
             : o
         )
       );
-      setUpdating(null);
-      return;
+    } catch {
+      alert("Failed to update. Please try again.");
     }
-
-    setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status: newStatus } : o));
     setUpdating(null);
   }
 

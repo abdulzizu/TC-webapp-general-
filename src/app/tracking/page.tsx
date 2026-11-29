@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import MarqueeBanner from "@/components/MarqueeBanner";
 import Navbar from "@/components/Navbar";
-import { createClient } from "@/lib/supabase/client";
 
 export default function TrackingPage() {
   const [orderId, setOrderId] = useState("");
@@ -19,16 +18,22 @@ export default function TrackingPage() {
     if (!orderId.trim()) { setError("Enter your Order ID"); return; }
 
     setLoading(true);
-    const supabase = createClient();
-    const { data, error: dbError } = await supabase
-      .from("orders")
-      .select("order_id, status, created_at, delivery_address, is_stockpile, stockpiled_until, order_items(product_name, product_image, size, quantity, price)")
-      .eq("order_id", orderId.trim().toUpperCase())
-      .single();
+    // Looked up on the server (it returns only what this page shows, never phone/email).
+    let data: any = null;
+    try {
+      const res = await fetch(`/api/orders/track?orderId=${encodeURIComponent(orderId.trim())}`);
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        setLoading(false);
+        setError(body.error || "Too many lookups. Please wait a few minutes and try again.");
+        return;
+      }
+      data = res.ok ? body.order : null;
+    } catch {}
 
     setLoading(false);
 
-    if (dbError || !data) {
+    if (!data) {
       setError("Order not found. Check the ID and try again.");
       return;
     }

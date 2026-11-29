@@ -24,27 +24,20 @@ function ConfirmationContent() {
 
   const { saveOrder, isSignedIn } = useUser();
 
-  // Load order details from Supabase
+  // Load order details from the server
   useEffect(() => {
-    import("@/lib/supabase/client").then(({ createClient }) => {
-      const supabase = createClient();
-      supabase
-        .from("orders")
-        .select("*, order_items(*)")
-        .eq("order_id", orderId)
-        .single()
-        .then(({ data }) => {
-          if (data) setOrder(data);
-          setLoading(false);
-        });
-    });
+    fetch(`/api/orders/track?orderId=${encodeURIComponent(orderId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j?.order) setOrder(j.order); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, [orderId]);
 
   // Derive values from DB order or URL params as fallback
   const customerName = order?.guest_name || (paramName ? decodeURIComponent(paramName) : "");
   const firstName = customerName.split(" ")[0] || "there";
   const isStockpile = order?.is_stockpile ?? (searchParams.get("stockpile") === "true");
-  const isGuest = !order?.user_id && (searchParams.get("guest") !== "false");
+  const isGuest = (order ? !!order.is_guest : true) && (searchParams.get("guest") !== "false");
   const hasEmail = !!(order?.guest_name && searchParams.get("paid")); // If came via Paystack, check if email was in checkout
   const deliveryAddress = order?.delivery_address || "";
   const isAbuja = deliveryAddress.toLowerCase().includes("abuja") || deliveryAddress.toLowerCase().includes("fct");
