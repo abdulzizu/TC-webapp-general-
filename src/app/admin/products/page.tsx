@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { uploadImage } from "@/lib/upload";
 import { createProduct, updateProduct, deleteProduct } from "@/lib/admin-products-api";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
@@ -286,18 +287,7 @@ export default function AdminProductsPage() {
         // If compression fails, use original
       }
 
-      const ext = "jpeg"; // Always save as JPEG after compression
-      const path = `products/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-
-      const { error } = await supabase.storage.from("product-images").upload(path, uploadFile, {
-        contentType: "image/jpeg",
-      });
-      if (error) {
-        alert("Upload failed: " + error.message);
-        return;
-      }
-
-      const { data: { publicUrl } } = supabase.storage.from("product-images").getPublicUrl(path);
+      const publicUrl = await uploadImage("products", uploadFile);
 
       if (field === "image") {
         setForm((f) => ({ ...f, image: publicUrl }));

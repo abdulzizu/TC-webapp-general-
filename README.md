@@ -121,6 +121,7 @@ The admin dashboard (`src/app/admin/`) has these sections: `analytics` (drop per
 - `POST /api/admin/data` — admin only; writes to store_settings, shipping_zones, discount_codes, drops, upcoming_drops, featured_products and deletes of temp_leads (fixed allow-list of tables and operations).
 - `GET /api/admin/data` — admin only; reads discount_codes, temp_leads, profiles and keywords for the dashboard.
 - `POST /api/discounts/validate` — public, rate-limited; the cart checks one typed code and gets back only that code's rule. `POST /api/unsubscribe` — removes an email from the drop list.
+- `POST /api/upload/sign` — hands the browser a one-time permission to upload one image to a server-chosen path (customers: review photos only, rate-limited; admin: product and featured images). The storage bucket itself accepts no uploads from the public key.
 - `GET/PATCH /api/admin/orders` — admin only; all order reads and status changes for the dashboard (delivered side effects: hide products, review email).
 - `POST /api/orders/confirm`, `POST /api/reviews/request` — email senders, internal only (require an `x-internal-token` header that only our server can produce).
 - `GET /api/payments/verify` — verify a payment, update order status, fire confirmation email

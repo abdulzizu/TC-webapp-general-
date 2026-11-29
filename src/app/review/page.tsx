@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
+import { uploadImage } from "@/lib/upload";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import MarqueeBanner from "@/components/MarqueeBanner";
@@ -56,13 +57,10 @@ function ReviewContent() {
     if (!file) return;
     setUploading(true);
     try {
-      const path = `reviews/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
-      const { error: upErr } = await supabase.storage.from("product-images").upload(path, file);
-      if (upErr) { setError("Photo upload failed"); return; }
-      const { data: { publicUrl } } = supabase.storage.from("product-images").getPublicUrl(path);
+      const publicUrl = await uploadImage("review", file);
       setPhoto(publicUrl);
-    } catch {
-      setError("Photo upload failed");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Photo upload failed");
     } finally {
       setUploading(false);
       e.target.value = "";

@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
 
   const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://cdxuppunppsgryvrieoz.supabase.co";
   // Only accept photos that were uploaded to OUR storage, not arbitrary links.
-  if (photo && !photo.startsWith(`${baseUrl}/storage/v1/object/public/product-images/`)) {
+  if (photo && !photo.startsWith(`${baseUrl}/storage/v1/object/public/product-images/reviews/`)) {
     return NextResponse.json({ error: "That photo couldn't be used. Please upload it again." }, { status: 400 });
   }
 
