@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { updateDropProducts } from "@/lib/admin-products-api";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
@@ -196,7 +197,7 @@ export default function AdminDropsPage() {
                     onClick={async () => {
                       if (!confirm(`Delete "${drop.name}"? Products in this drop will be unassigned.`)) return;
                       // Unassign products from this drop
-                      await supabase.from("products").update({ drop_id: null }).eq("drop_id", drop.id);
+                      await updateDropProducts(drop.id, { drop_id: null });
                       // Delete the drop
                       await supabase.from("drops").delete().eq("id", drop.id);
                       loadDrops();

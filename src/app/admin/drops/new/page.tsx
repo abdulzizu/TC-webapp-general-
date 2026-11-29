@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { updateProduct, updateDropProducts } from "@/lib/admin-products-api";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { Suspense } from "react";
@@ -107,14 +108,14 @@ function NewDropContent() {
 
   async function addProductToDrop(productId: number) {
     if (!dropId) return;
-    const { error } = await supabase.from("products").update({ drop_id: dropId }).eq("id", productId);
+    const { error } = await updateProduct(productId, { drop_id: dropId });
     if (error) { alert("Error adding product: " + error.message); return; }
     const product = allProducts.find((p) => p.id === productId);
     if (product) setProducts((prev) => [...prev, { ...product, drop_id: dropId }]);
   }
 
   async function removeProductFromDrop(productId: number) {
-    const { error } = await supabase.from("products").update({ drop_id: null }).eq("id", productId);
+    const { error } = await updateProduct(productId, { drop_id: null });
     if (error) { alert("Error removing product: " + error.message); return; }
     setProducts((prev) => prev.filter((p) => p.id !== productId));
   }
@@ -123,7 +124,7 @@ function NewDropContent() {
     if (!dropId) return;
     setSaving(true);
     // Keep drop_id so analytics can trace which products belonged to this drop.
-    const { error: prodError } = await supabase.from("products").update({ available: true, tag: "NEW", visible_at: new Date().toISOString() }).eq("drop_id", dropId);
+    const { error: prodError } = await updateDropProducts(dropId, { available: true, tag: "NEW", visible_at: new Date().toISOString() });
     if (prodError) { alert("Error releasing products: " + prodError.message); setSaving(false); return; }
     const { error } = await supabase.from("drops").update({
       status: "live",

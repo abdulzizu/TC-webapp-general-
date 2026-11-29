@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { createProduct, updateProduct, deleteProduct } from "@/lib/admin-products-api";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 
@@ -238,11 +239,11 @@ export default function AdminProductsPage() {
 
     if (creating) {
       const { id: _id, drop_id: _dropId, ...insertPayload } = payload;
-      const { data: inserted, error } = await supabase.from("products").insert(insertPayload).select("id").single();
+      const { id: insertedId, error } = await createProduct(insertPayload);
       if (error) { alert("Error: " + error.message); setSaving(false); return; }
-      if (productFields.available && inserted) newlyAvailableId = inserted.id;
+      if (productFields.available && insertedId !== undefined) newlyAvailableId = insertedId;
     } else if (editing) {
-      const { error } = await supabase.from("products").update(payload).eq("id", editing.id);
+      const { error } = await updateProduct(editing.id, payload);
       if (error) { alert("Error: " + error.message); setSaving(false); return; }
       // Hidden → visible transition (and not sold) = newly available to shoppers.
       if (productFields.available && !editing.available && productFields.tag !== "SOLD") {
@@ -266,7 +267,7 @@ export default function AdminProductsPage() {
 
   async function handleDelete(id: number) {
     if (!confirm("Delete this product permanently?")) return;
-    const { error } = await supabase.from("products").delete().eq("id", id);
+    const { error } = await deleteProduct(id);
     if (error) { alert("Delete failed: " + error.message); return; }
     loadProducts();
   }
