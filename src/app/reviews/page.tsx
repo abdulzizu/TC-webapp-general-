@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { cloudinaryUrl } from "@/lib/cloudinary";
 import Link from "next/link";
 import MarqueeBanner from "@/components/MarqueeBanner";
 import Navbar from "@/components/Navbar";
@@ -64,7 +65,7 @@ export default function ReviewsPage() {
                   <div className="flex items-center gap-3 mb-3">
                     {r.photo ? (
                       <div className="w-11 h-11 rounded-full overflow-hidden bg-gray-100 shrink-0">
-                        <img src={r.photo} alt="" className="w-full h-full object-cover" />
+                        <img src={cloudinaryUrl(r.photo, 100)} alt="" className="w-full h-full object-cover" />
                       </div>
                     ) : (
                       <div className="w-11 h-11 rounded-full bg-[#1a6b2f]/10 flex items-center justify-center text-[#1a6b2f] font-bold shrink-0">

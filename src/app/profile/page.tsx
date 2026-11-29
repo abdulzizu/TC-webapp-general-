@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { cloudinaryUrl } from "@/lib/cloudinary";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -289,7 +290,7 @@ export default function ProfilePage() {
                           <div key={item.productId} className="flex items-center gap-3 bg-gray-50 rounded-xl px-3 py-2">
                             <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-[#ede8d8] shrink-0">
                               {item.productImage ? (
-                                <Image src={item.productImage} alt={item.productName} fill className="object-cover" sizes="40px" />
+                                <Image src={cloudinaryUrl(item.productImage, 100)} alt={item.productName} fill className="object-cover" sizes="40px" />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center text-gray-400 text-lg">👕</div>
                               )}

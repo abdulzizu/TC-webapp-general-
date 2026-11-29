@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cloudinaryUrl } from "@/lib/cloudinary";
 import Link from "next/link";
 import MarqueeBanner from "@/components/MarqueeBanner";
 import Navbar from "@/components/Navbar";
@@ -113,7 +114,7 @@ export default function TrackingPage() {
                     <div key={i} className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-lg overflow-hidden bg-[#ede8d8] shrink-0 flex items-center justify-center">
                         {item.product_image ? (
-                          <img src={item.product_image} alt={item.product_name} className="w-full h-full object-cover" />
+                          <img src={cloudinaryUrl(item.product_image, 120)} alt={item.product_name} className="w-full h-full object-cover" />
                         ) : (
                           <span className="text-gray-400 text-xl">👕</span>
                         )}

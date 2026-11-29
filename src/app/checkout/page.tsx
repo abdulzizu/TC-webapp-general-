@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, Suspense } from "react";
+import { cloudinaryUrl } from "@/lib/cloudinary";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -637,7 +638,7 @@ function CheckoutContent() {
               {items.map((item) => (
                 <div key={`${item.product.id}-${item.size}`} className="flex gap-3 text-sm">
                   <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-[#ede8d8] shrink-0">
-                    <Image src={item.product.image} alt={item.product.name} fill className="object-cover" sizes="48px" />
+                    <Image src={cloudinaryUrl(item.product.image, 120)} alt={item.product.name} fill className="object-cover" sizes="48px" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-[#1a1a1a] line-clamp-1 text-xs">{item.product.name}</p>

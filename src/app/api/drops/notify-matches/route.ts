@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cloudinaryUrl } from "@/lib/cloudinary";
 import { createClient } from "@supabase/supabase-js";
 import { verifyAdmin } from "@/lib/admin-auth";
 
@@ -126,7 +127,7 @@ export async function POST(req: NextRequest) {
         .map((p: any) =>
           `<tr>` +
           `<td style="padding:10px 0;border-bottom:1px solid #f3f4f6">` +
-          (p.image ? `<img src="${p.image}" alt="" width="48" height="48" style="border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:10px">` : "") +
+          (p.image ? `<img src="${cloudinaryUrl(p.image, 120)}" alt="" width="48" height="48" style="border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:10px">` : "") +
           `<strong style="color:#1a1a1a;font-size:14px">${p.name}</strong>` +
           `<br><span style="color:#6b7280;font-size:12px">₦${p.price.toLocaleString()}</span>` +
           `</td></tr>`

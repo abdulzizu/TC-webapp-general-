@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { cloudinaryUrl } from "@/lib/cloudinary";
 import Image from "next/image";
 import Link from "next/link";
 import MarqueeBanner from "@/components/MarqueeBanner";
@@ -137,7 +138,7 @@ export default function CartPage() {
               <div key={`${item.product.id}-${item.size}`} className="flex gap-4 p-4 border border-gray-100 rounded-2xl bg-white">
                 <Link href={`/product/${item.product.id}`} className="shrink-0">
                   <div className="relative w-24 h-24 rounded-xl overflow-hidden bg-[#ede8d8]">
-                    <Image src={item.product.image} alt={item.product.name} fill className="object-cover" sizes="96px" />
+                    <Image src={cloudinaryUrl(item.product.image, 200)} alt={item.product.name} fill className="object-cover" sizes="96px" />
                   </div>
                 </Link>
                 <div className="flex-1 min-w-0">
