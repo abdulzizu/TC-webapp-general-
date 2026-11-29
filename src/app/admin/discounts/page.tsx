@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { adminInsert, adminUpdate, adminDelete } from "@/lib/admin-data-api";
+import { adminInsert, adminUpdate, adminDelete, adminRead } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
 type Discount = {
@@ -55,8 +55,8 @@ export default function AdminDiscountsPage() {
   const [customers, setCustomers] = useState<{ email: string; name: string }[]>([]);
 
   const loadDiscounts = useCallback(async () => {
-    const { data } = await supabase.from("discount_codes").select("*").order("created_at", { ascending: false });
-    if (data) setDiscounts(data as any);
+    const data = await adminRead("discount_codes");
+    setDiscounts(data as any);
     setLoading(false);
   }, [supabase]);
 
@@ -66,7 +66,7 @@ export default function AdminDiscountsPage() {
   }, [supabase]);
 
   const loadCustomers = useCallback(async () => {
-    const { data } = await supabase.from("profiles").select("email, name").not("email", "is", null);
+    const data = await adminRead("profiles", { select: "email, name", notnull: "email" });
     if (data) {
       const seen = new Set<string>();
       const list: { email: string; name: string }[] = [];

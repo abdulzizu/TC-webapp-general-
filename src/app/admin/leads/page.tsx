@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { adminDelete } from "@/lib/admin-data-api";
+import { adminDelete, adminRead } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
 type Lead = {
@@ -25,8 +25,8 @@ export default function AdminLeadsPage() {
   const perPage = 15;
 
   const loadLeads = useCallback(async () => {
-    const { data } = await supabase.from("temp_leads").select("*").order("created_at", { ascending: false });
-    if (data) setLeads(data as any);
+    const data = await adminRead("temp_leads");
+    if (data.length) setLeads(data as any);
     setLoading(false);
   }, [supabase]);
 

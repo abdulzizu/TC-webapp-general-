@@ -25,6 +25,36 @@ function db() {
     { auth: { autoRefreshToken: false, persistSession: false } }
   );
 }
+// Tables the admin dashboard may READ through here (these are closed to the public key).
+const READABLE = ["discount_codes", "temp_leads", "profiles", "keywords"];
+// GET ?table=profiles[&select=email,name][&notnull=email][&count=1]
+export async function GET(req: NextRequest) {
+  if (!verifyAdmin(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const sp = new URL(req.url).searchParams;
+  const table = sp.get("table") || "";
+  if (!READABLE.includes(table)) return NextResponse.json({ error: "Not allowed" }, { status: 400 });
+  const select = sp.get("select") || "*";
+  if (!/^[a-z_*, ]+$/.test(select)) return NextResponse.json({ error: "Bad select" }, { status: 400 });
+  const notnull = sp.get("notnull");
+  if (notnull && !/^[a-z_]+$/.test(notnull)) return NextResponse.json({ error: "Bad filter" }, { status: 400 });
+  const supabase = db();
+  if (sp.get("count")) {
+    const { count, error } = await supabase.from(table).select("id", { count: "exact", head: true });
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ count });
+  }
+  // Supabase returns at most 1000 rows per request, so page through them.
+  const rows: unknown[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = supabase.from(table).select(select).order("created_at", { ascending: false }).range(from, from + 999);
+    if (notnull) q = q.not(notnull, "is", null);
+    const { data, error } = await q;
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return NextResponse.json({ rows });
+}
 // POST { table, op, values?, id?, onConflict? }
 export async function POST(req: NextRequest) {
   if (!verifyAdmin(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, Fragment } from "react";
+import { adminRead } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
 type KeywordDemand = {
@@ -21,11 +22,8 @@ export default function AdminDemandPage() {
     setLoading(true);
 
     // Get all keywords with user info
-    const { data: keywords } = await supabase
-      .from("keywords")
-      .select("keyword, user_id");
-
-    if (!keywords || keywords.length === 0) {
+    const keywords = await adminRead<{ keyword: string; user_id: string }>("keywords", { select: "keyword, user_id" });
+    if (keywords.length === 0) {
       setDemands([]);
       setTotalUsers(0);
       setLoading(false);
@@ -37,10 +35,9 @@ export default function AdminDemandPage() {
     setTotalUsers(userIds.length);
 
     // Get user profiles for names/emails
-    const { data: profiles } = await supabase
-      .from("user_profiles")
-      .select("id, name, email")
-      .in("id", userIds);
+    const allProfiles = await adminRead<{ id: string; name: string; email: string }>("profiles", { select: "id, name, email" });
+    const wanted = new Set(userIds);
+    const profiles = allProfiles.filter((p) => wanted.has(p.id));
 
     const profileMap = new Map<string, { name: string; email: string }>();
     (profiles || []).forEach((p: any) => {

@@ -70,62 +70,32 @@ export default function CartPage() {
     setValidating(true);
     setDiscountError("");
 
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("discount_codes")
-      .select("*")
-      .eq("code", code)
-      .eq("active", true)
-      .single();
-
+    let rule: { code: string; discount_type: string; discount_value: number; product_scope: string; product_ids: number[] } | null = null;
+    let message = "Invalid discount code";
+    try {
+      const res = await fetch("/api/discounts/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, productIds: items.map((i) => i.product.id), subtotal }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.rule) rule = json.rule; else if (json.error) message = json.error;
+    } catch {
+      message = "Couldn't check the code. Please try again.";
+    }
     setValidating(false);
-
-    if (error || !data) {
-      setDiscountError("Invalid discount code");
+    if (!rule) {
+      setDiscountError(message);
       setAppliedDiscount(null);
       return;
     }
-
-    // Check date range
-    const now = new Date();
-    if (data.start_date && new Date(data.start_date) > now) {
-      setDiscountError("This code isn't active yet");
-      return;
-    }
-    if (data.end_date && new Date(data.end_date) < now) {
-      setDiscountError("This code has expired");
-      return;
-    }
-
-    // Check max uses
-    if (data.max_uses && data.uses_count >= data.max_uses) {
-      setDiscountError("This code has been fully redeemed");
-      return;
-    }
-
-    // Check minimum purchase
-    if (data.min_purchase > 0 && subtotal < data.min_purchase) {
-      setDiscountError(`Minimum purchase of ₦${data.min_purchase.toLocaleString()} required`);
-      return;
-    }
-
-    // Check product scope
-    if (data.product_scope === "specific" && data.product_ids?.length > 0) {
-      const cartProductIds = items.map((i) => i.product.id);
-      const hasQualifying = cartProductIds.some((id) => data.product_ids.includes(id));
-      if (!hasQualifying) {
-        setDiscountError("This code doesn't apply to items in your cart");
-        return;
-      }
-    }
-
     setAppliedDiscount({
-      code: data.code,
-      pct: data.discount_type === "percentage" ? data.discount_value : 0,
-      type: data.discount_type,
-      value: data.discount_value,
-      scope: data.product_scope,
-      productIds: data.product_ids ?? [],
+      code: rule.code,
+      pct: rule.discount_type === "percentage" ? rule.discount_value : 0,
+      type: rule.discount_type,
+      value: rule.discount_value,
+      scope: rule.product_scope,
+      productIds: rule.product_ids ?? [],
     });
     setDiscountError("");
   }

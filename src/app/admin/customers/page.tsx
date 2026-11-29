@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { adminRead } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
 type Customer = {
@@ -27,12 +28,8 @@ export default function AdminCustomersPage() {
 
   const loadCustomers = useCallback(async () => {
     // Load profiles with their orders
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (!profiles) { setLoading(false); return; }
+    const profiles = await adminRead<any>("profiles");
+    if (!profiles.length) { setLoading(false); return; }
 
     // Orders come from the server (behind the admin login), which pages through all of them.
     let orders: any[] = [];

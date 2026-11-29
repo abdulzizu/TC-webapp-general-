@@ -15,3 +15,21 @@ export const adminUpdate = (table: string, id: number | string, values: Record<s
 export const adminDelete = (table: string, id: number | string) => call({ table, op: "delete", id });
 export const adminSetting = (key: string, value: unknown) =>
   call({ table: "store_settings", op: "upsert", values: { key, value, updated_at: new Date().toISOString() } });
+// Reads of tables that are closed to the public key (admin only).
+export async function adminRead<T = Record<string, unknown>>(table: string, opts: { select?: string; notnull?: string } = {}): Promise<T[]> {
+  const q = new URLSearchParams({ table });
+  if (opts.select) q.set("select", opts.select);
+  if (opts.notnull) q.set("notnull", opts.notnull);
+  try {
+    const res = await fetch(`/api/admin/data?${q}`);
+    if (!res.ok) return [];
+    return ((await res.json()).rows ?? []) as T[];
+  } catch { return []; }
+}
+export async function adminCount(table: string): Promise<number> {
+  try {
+    const res = await fetch(`/api/admin/data?table=${table}&count=1`);
+    if (!res.ok) return 0;
+    return (await res.json()).count ?? 0;
+  } catch { return 0; }
+}

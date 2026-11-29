@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { adminCount } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
 type Metrics = {
@@ -41,13 +42,13 @@ export default function AdminOverview() {
       const [
         { data: products },
         orders,
-        { count: customerCount },
-        { count: leadCount },
+        customerCount,
+        leadCount,
       ] = await Promise.all([
         supabase.from("products").select("id, available, tag, price"),
         fetchAllOrders(),
-        supabase.from("profiles").select("id", { count: "exact", head: true }),
-        supabase.from("temp_leads").select("id", { count: "exact", head: true }),
+        adminCount("profiles"),
+        adminCount("temp_leads"),
       ]);
 
       const prods = products ?? [];

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { adminRead } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
 // Paid/fulfilled order statuses — these count as a real sale.
@@ -113,7 +114,7 @@ export default function AnalyticsPage() {
     setReturnStats({ total, repeat });
 
     // ── Unfulfilled demand (wishlist keywords) ────────────────
-    const { data: kwRows } = await supabase.from("keywords").select("keyword");
+    const kwRows = await adminRead("keywords", { select: "keyword" });
     const kwCounts = new Map<string, number>();
     for (const k of (kwRows ?? []) as any[]) {
       const key = (k.keyword || "").trim().toLowerCase();

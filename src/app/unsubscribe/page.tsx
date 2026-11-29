@@ -3,7 +3,6 @@
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
 
 function UnsubscribeContent() {
   const searchParams = useSearchParams();
@@ -13,14 +12,9 @@ function UnsubscribeContent() {
   useEffect(() => {
     if (!email) { setStatus("error"); return; }
 
-    const supabase = createClient();
-    supabase
-      .from("temp_leads")
-      .delete()
-      .eq("email", email)
-      .then(({ error }) => {
-        setStatus(error ? "error" : "done");
-      });
+    fetch("/api/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) })
+      .then((res) => setStatus(res.ok ? "done" : "error"))
+      .catch(() => setStatus("error"));
   }, [email]);
 
   return (
