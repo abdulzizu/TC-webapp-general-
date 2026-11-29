@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { cloudinaryUrl } from "@/lib/cloudinary";
 import { updateProduct, updateDropProducts } from "@/lib/admin-products-api";
 import { adminInsert, adminUpdate } from "@/lib/admin-data-api";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -213,7 +214,7 @@ function NewDropContent() {
               {products.map((p) => (
                 <div key={p.id} className="relative bg-white border border-[#1a6b2f]/20 rounded-lg p-2">
                   <div className="relative aspect-square rounded overflow-hidden bg-gray-100 mb-1">
-                    {p.image && <Image src={p.image} alt="" fill className="object-cover" sizes="100px" />}
+                    {p.image && <Image src={cloudinaryUrl(p.image, 240)} alt="" fill className="object-cover" sizes="100px" />}
                   </div>
                   <p className="text-[10px] font-medium truncate">{p.name}</p>
                   <button
@@ -240,7 +241,7 @@ function NewDropContent() {
                   className="bg-white border border-gray-100 rounded-xl p-3 text-left hover:border-[#1a6b2f] transition group"
                 >
                   <div className="relative aspect-square rounded-lg overflow-hidden bg-gray-100 mb-2">
-                    {p.image && <Image src={p.image} alt="" fill className="object-cover" sizes="150px" />}
+                    {p.image && <Image src={cloudinaryUrl(p.image, 360)} alt="" fill className="object-cover" sizes="150px" />}
                     <div className="absolute inset-0 bg-[#1a6b2f]/0 group-hover:bg-[#1a6b2f]/10 transition flex items-center justify-center">
                       <span className="opacity-0 group-hover:opacity-100 text-white bg-[#1a6b2f] rounded-full w-7 h-7 flex items-center justify-center text-lg font-bold transition">+</span>
                     </div>
@@ -279,7 +280,7 @@ function NewDropContent() {
         <div className="flex flex-wrap gap-2 pt-2">
           {products.map((p) => (
             <div key={p.id} className="relative w-12 h-12 rounded-lg overflow-hidden border border-gray-100">
-              {p.image && <Image src={p.image} alt={p.name} fill className="object-cover" sizes="48px" />}
+              {p.image && <Image src={cloudinaryUrl(p.image, 120)} alt={p.name} fill className="object-cover" sizes="48px" />}
             </div>
           ))}
         </div>

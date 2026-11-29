@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { cloudinaryUrl } from "@/lib/cloudinary";
 import { uploadImage } from "@/lib/upload";
 import { createProduct, updateProduct, deleteProduct } from "@/lib/admin-products-api";
 import Image from "next/image";
@@ -279,15 +280,7 @@ export default function AdminProductsPage() {
     setUploading(true);
 
     try {
-      // Compress image client-side before uploading (max 1200px wide, 80% quality)
-      let uploadFile: File | Blob = file;
-      try {
-        uploadFile = await compressImage(file, 1200, 0.8);
-      } catch {
-        // If compression fails, use original
-      }
-
-      const publicUrl = await uploadImage("products", uploadFile);
+      const publicUrl = await uploadImage("products", file);
 
       if (field === "image") {
         setForm((f) => ({ ...f, image: publicUrl }));
@@ -301,33 +294,6 @@ export default function AdminProductsPage() {
       // Reset the input so same file can be re-selected
       e.target.value = "";
     }
-  }
-
-  function compressImage(file: File, maxWidth: number, quality: number): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-      const img = new window.Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        let w = img.width;
-        let h = img.height;
-        if (w > maxWidth) {
-          h = (h * maxWidth) / w;
-          w = maxWidth;
-        }
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) { reject(new Error("No canvas context")); return; }
-        ctx.drawImage(img, 0, 0, w, h);
-        canvas.toBlob(
-          (blob) => { if (blob) resolve(blob); else reject(new Error("Compression failed")); },
-          "image/jpeg",
-          quality
-        );
-      };
-      img.onerror = reject;
-      img.src = URL.createObjectURL(file);
-    });
   }
 
   function removeExtraImage(index: number) {
@@ -760,7 +726,7 @@ export default function AdminProductsPage() {
                         // Same names can repeat — prefer the newest unsold listing
                         const matches = products.filter(x => x.name === pairing.item).sort((a, b) => b.id - a.id);
                         const p = matches.find(x => x.tag !== "SOLD") ?? matches[0];
-                        return p?.image ? <Image src={p.image} alt="" fill className="object-cover" sizes="48px" /> : null;
+                        return p?.image ? <Image src={cloudinaryUrl(p.image, 120)} alt="" fill className="object-cover" sizes="48px" /> : null;
                       })()}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -915,7 +881,7 @@ export default function AdminProductsPage() {
                           className="bg-white border border-gray-100 rounded-lg p-2 text-left hover:border-[#1a6b2f] transition group"
                         >
                           <div className="relative aspect-square rounded overflow-hidden bg-gray-100 mb-1">
-                            {p.image && <Image src={p.image} alt="" fill className="object-cover" sizes="100px" />}
+                            {p.image && <Image src={cloudinaryUrl(p.image, 240)} alt="" fill className="object-cover" sizes="100px" />}
                             <div className="absolute inset-0 bg-[#1a6b2f]/0 group-hover:bg-[#1a6b2f]/10 transition flex items-center justify-center">
                               <span className="opacity-0 group-hover:opacity-100 text-white bg-[#1a6b2f] rounded-full w-5 h-5 flex items-center justify-center text-xs font-bold transition">+</span>
                             </div>
@@ -1051,7 +1017,7 @@ export default function AdminProductsPage() {
                   <tr key={p.id} className="hover:bg-gray-50/50">
                     <td className="px-4 py-2">
                       <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-gray-100">
-                        {p.image && <Image src={p.image} alt="" fill className="object-cover" sizes="40px" />}
+                        {p.image && <Image src={cloudinaryUrl(p.image, 100)} alt="" fill className="object-cover" sizes="40px" />}
                       </div>
                     </td>
                     <td className="px-4 py-2 font-medium text-[#1a1a1a]">{p.name}</td>

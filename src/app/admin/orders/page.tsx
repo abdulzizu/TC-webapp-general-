@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { cloudinaryUrl } from "@/lib/cloudinary";
 import Image from "next/image";
 
 type Order = {
@@ -194,7 +195,7 @@ export default function AdminOrdersPage() {
                         <div key={i} className="flex items-center gap-3 text-sm bg-gray-50 rounded-lg px-3 py-2">
                           <div className="relative w-10 h-10 rounded-lg overflow-hidden bg-gray-200 shrink-0 flex items-center justify-center">
                             {item.product_image ? (
-                              <Image src={item.product_image} alt={item.product_name} fill className="object-cover" sizes="40px" />
+                              <Image src={cloudinaryUrl(item.product_image, 100)} alt={item.product_name} fill className="object-cover" sizes="40px" />
                             ) : (
                               <span className="text-gray-400 text-base">👕</span>
                             )}

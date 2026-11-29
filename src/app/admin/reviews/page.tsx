@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { cloudinaryUrl } from "@/lib/cloudinary";
 import { adminRead } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
@@ -108,7 +109,7 @@ export default function AdminReviewsPage() {
                 {/* Avatar */}
                 {r.photo ? (
                   <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-100 shrink-0">
-                    <img src={r.photo} alt="" className="w-full h-full object-cover" />
+                    <img src={cloudinaryUrl(r.photo, 160)} alt="" className="w-full h-full object-cover" />
                   </div>
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-[#1a6b2f]/10 flex items-center justify-center text-[#1a6b2f] font-bold shrink-0">

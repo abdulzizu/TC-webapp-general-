@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { cloudinaryUrl } from "@/lib/cloudinary";
 import { uploadImage } from "@/lib/upload";
 import { adminUpdate } from "@/lib/admin-data-api";
 import Image from "next/image";
@@ -168,7 +169,7 @@ export default function AdminFeaturedPage() {
           {items.map((item) => (
             <div key={item.id} className="bg-white rounded-xl border border-gray-100 overflow-hidden group">
               <div className="relative aspect-square bg-gray-100">
-                {item.image_url && <Image src={item.image_url} alt={item.label} fill className="object-cover" sizes="200px" />}
+                {item.image_url && <Image src={cloudinaryUrl(item.image_url, 400)} alt={item.label} fill className="object-cover" sizes="200px" />}
                 <span className={`absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${
                   item.tag === "NEW" || item.tag === "STAFF PICK" ? "bg-[#1a6b2f] text-white" : item.tag === "SOLD" ? "bg-red-500 text-white" : item.tag === "ESSENTIAL" ? "bg-purple-500 text-white" : "bg-amber-400 text-black"
                 }`}>{item.tag}</span>
