@@ -41,11 +41,12 @@ The dashboard lives at **`/admin`** (e.g. `https://www.thriftcollision.com/admin
 
 ## Overview (your home screen)
 
-The top shows eight quick numbers:
+The top shows ten quick numbers:
 - **Total Products**, **Available**, **Sold**
-- **Total Orders**, **Processing** (paid, needs action)
+- **Paid Orders** and **Processing** (paid, needs action)
 - **Customers**, **Drop Leads**
-- **Revenue** (total from all orders that weren't marked unsuccessful)
+- **Revenue (paid)** and **Average Order**. Both count only orders that have been paid (processing, stockpiled, shipped, delivered).
+- **Unpaid Checkouts**: people who reached payment but didn't pay. They are not counted in revenue.
 
 Below that:
 - **Stockpile deadline alerts** — a yellow box warning you when a customer's stockpiled order is within 5 days of its deadline. Red means 2 days or less. Act on these so items don't sit held forever.
@@ -142,7 +143,7 @@ Reviews show the customer's **first name only** and a "✓ Verified purchase" ba
 
 ## Customers
 
-Your list of people who've created accounts. Handy for understanding who's shopping and reaching out when needed.
+Your list of people who've created accounts, with their orders. Handy for understanding who's shopping and reaching out when needed.
 
 ---
 
@@ -208,4 +209,4 @@ Store-wide configuration and your admin password. **Change your password** here 
 - Every item is one-of-one. Marking an order **delivered** hides its items automatically — that's expected.
 - Reviews never go public on their own; you're always the gatekeeper.
 - The homepage reviews section stays hidden until you feature at least one review.
-- Revenue on the Overview excludes **unsuccessful** orders.
+- Revenue on the Overview counts **paid** orders only. Unpaid checkouts and unsuccessful orders are left out.

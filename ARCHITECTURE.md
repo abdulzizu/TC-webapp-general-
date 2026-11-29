@@ -185,7 +185,6 @@ Order and review emails are internal-only routes (see Security model) and requir
 ### Customer — Supabase Auth (magic link)
 - `signInWithOtp({ email })` sends a link → `/auth/callback` → session.
 - `src/lib/user-context.tsx` (`UserProvider`) tracks the Supabase user/session, loads/creates a `profiles` row, mirrors a lightweight profile to `localStorage`, and **links guest orders** to the account by matching verified email / saved phone (server route `api/account/link-orders`).
-- Phone OTP via Termii (`/api/auth/send-otp`, `/api/auth/verify-otp`) exists but the sign-in UI currently exposes email only.
 
 ### Admin — custom signed cookie
 - Credentials in `admin_users` (bcrypt hashes). Login (`/api/admin/login`) verifies with `bcrypt.compare`, then issues a `tc_admin` cookie: `adminId:role:timestamp:signature`.
@@ -233,7 +232,6 @@ Order and review emails are internal-only routes (see Security model) and requir
 ### Known limits
 - The public key can still add an email to `temp_leads` (homepage signup), so the list can be spammed.
 - Review and upload rate limits are per server instance, not global.
-- `/api/auth/send-otp` and `/api/auth/verify-otp` (dormant Termii phone login) are public and unused.
 - The Unmatched-address shipping fallback uses the first "Other States" zone.
 
 ### Re-checking after changes
