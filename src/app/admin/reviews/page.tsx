@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { adminRead } from "@/lib/admin-data-api";
 import { createClient } from "@/lib/supabase/client";
 
 type Review = {
@@ -22,7 +23,7 @@ export default function AdminReviewsPage() {
   const [updating, setUpdating] = useState<string | null>(null);
 
   const loadReviews = useCallback(async () => {
-    const { data } = await supabase.from("reviews").select("*").order("created_at", { ascending: false });
+    const data = await adminRead("reviews");
     if (data) setReviews(data as any);
     setLoading(false);
   }, [supabase]);

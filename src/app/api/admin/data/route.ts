@@ -26,7 +26,7 @@ function db() {
   );
 }
 // Tables the admin dashboard may READ through here (these are closed to the public key).
-const READABLE = ["discount_codes", "temp_leads", "profiles", "keywords"];
+const READABLE = ["discount_codes", "temp_leads", "profiles", "keywords", "reviews"];
 // GET ?table=profiles[&select=email,name][&notnull=email][&count=1]
 export async function GET(req: NextRequest) {
   if (!verifyAdmin(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
