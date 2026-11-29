@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useMemo, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -8,8 +8,9 @@ import MarqueeBanner from "@/components/MarqueeBanner";
 import Navbar from "@/components/Navbar";
 import { useCart } from "@/lib/cart-context";
 import { useUser } from "@/lib/user-context";
-import type { Order } from "@/lib/user-context";
 import { createClient } from "@/lib/supabase/client";
+import { matchZone, computeShipping, type ShippingZone } from "@/lib/shipping";
+import { discountAmount as calcDiscount, subtotalOf, type DiscountRule } from "@/lib/pricing";
 
 type FormErrors = Partial<Record<string, string>>;
 
@@ -26,21 +27,31 @@ function getShippingEstimate(state: string): string {
 function CheckoutContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { items, subtotal, clearCart, removeItem } = useCart();
-  const { user, saveOrder, isSignedIn, supabaseUser } = useUser();
+  const { items, subtotal, removeItem, refreshPrices } = useCart();
+  const { user, isSignedIn, session } = useUser();
 
   const discountPct = Number(searchParams.get("discount") || 0);
   const discountType = searchParams.get("dtype") || "percentage";
   const discountValue = Number(searchParams.get("dvalue") || 0);
   const discountCode = searchParams.get("code") || "";
+  // Product ids a "specific products" code applies to (empty = whole cart)
+  const discountElig = (searchParams.get("elig") || "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  // The code is only a display estimate here; the server re-validates it and decides the real discount.
+  const discountRule: DiscountRule | null = discountCode
+    ? {
+        discount_type: discountType,
+        discount_value: discountType === "percentage" ? discountPct : discountValue,
+        product_scope: discountElig.length > 0 ? "specific" : "all",
+        product_ids: discountElig,
+      }
+    : null;
 
   const [step, setStep] = useState<"details" | "payment">("details");
   const [asGuest, setAsGuest] = useState(!user);
   const [deliveryChoice, setDeliveryChoice] = useState<"ship" | "stockpile">("ship");
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [shippingZones, setShippingZones] = useState<any[]>([]);
-  const [matchedZone, setMatchedZone] = useState<any>(null);
+  const [shippingZones, setShippingZones] = useState<ShippingZone[]>([]);
   const [freeShippingThreshold, setFreeShippingThreshold] = useState(65000);
   const [hasActiveStockpile, setHasActiveStockpile] = useState(false);
   const [stockpileInfo, setStockpileInfo] = useState("");
@@ -49,6 +60,10 @@ function CheckoutContent() {
   // else, we hold the details here to render an inline "continue with the rest" card.
   // `permanent` = item is gone for good (SOLD); otherwise it's a temporary hold that may free up.
   const [heldBlock, setHeldBlock] = useState<{ names: string[]; message: string; permanent?: boolean } | null>(null);
+
+  // Pick up any price changes / markdowns made since these items were added to the cart
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { refreshPrices(); }, []);
 
   // Auto-detect existing stockpile for signed-in users
   useEffect(() => {
@@ -93,8 +108,6 @@ function CheckoutContent() {
       });
   }, [items]);
 
-  const cartShippingCost = subtotal >= freeShippingThreshold ? 0 : Number(searchParams.get("shipping") || 3500);
-
   const [form, setForm] = useState({
     name: user?.name || "",
     phone: user?.phone || "",
@@ -112,8 +125,9 @@ function CheckoutContent() {
         .from("shipping_zones")
         .select("*")
         .eq("active", true)
+        .order("id") // same order the server uses, so both always pick the same zone
         .then(({ data }) => {
-          if (data) setShippingZones(data);
+          if (data) setShippingZones(data as ShippingZone[]);
         });
       supabase
         .from("store_settings")
@@ -126,74 +140,19 @@ function CheckoutContent() {
     });
   }, []);
 
-  // Match zone when city/state/address changes
-  useEffect(() => {
-    if (shippingZones.length === 0) return;
+  // The delivery zone is derived from the address using the SAME function the server uses.
+  const matchedZone = useMemo(
+    () => matchZone(shippingZones, form.address, form.city, form.state),
+    [shippingZones, form.address, form.city, form.state]
+  );
 
-    // Normalise for matching: lowercase, collapse spaces/hyphens so
-    // "Life Camp" and "Lifecamp" both match the zone "Lifecamp".
-    function norm(s: string) {
-      return s.toLowerCase().replace(/[\s\-]+/g, "");
-    }
-
-    const rawSearch = `${form.address} ${form.city} ${form.state}`.toLowerCase();
-    const normSearch = norm(`${form.address} ${form.city} ${form.state}`);
-
-    // Match: zone name appears verbatim in the raw search string,
-    // OR the normalised zone name appears in the normalised search string,
-    // OR any city listed inside parentheses in the zone name matches
-    // e.g. "Anambra (Onitsha, Awka, Nnewi)" → user types "Onitsha" → matches.
-    const match = shippingZones.find((z) => {
-      const raw = z.zone_name.toLowerCase();
-      const normalised = norm(z.zone_name);
-      // For short zone names (≤ 5 chars), require a whole-word match to prevent
-      // false positives — e.g. "Apo" must not match inside "Apostle".
-      const minLen = 5;
-      if (raw.length <= minLen) {
-        // Whole-word: must be preceded and followed by a non-word character (or string boundary)
-        const wordBoundary = new RegExp(`(?<![a-z])${raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z])`);
-        return wordBoundary.test(rawSearch);
-      }
-      if (rawSearch.includes(raw) || normSearch.includes(normalised)) return true;
-      // Extract cities listed in parentheses and check each individually
-      const parenMatch = z.zone_name.match(/\(([^)]+)\)/);
-      if (parenMatch) {
-        // Also check the part before the parenthesis (e.g. "Kano" in "Kano (Park delivery)")
-        const beforeParen = z.zone_name.replace(/\(.*\)/, "").trim().toLowerCase();
-        if (beforeParen && rawSearch.includes(beforeParen)) return true;
-        const cities = parenMatch[1].split(/[,،]+/).map((c: string) => c.trim().toLowerCase()).filter(Boolean);
-        return cities.some((c: string) => rawSearch.includes(c));
-      }
-      return false;
-    });
-
-    if (match) {
-      setMatchedZone(match);
-    } else {
-      // Fallback: match by region based on state
-      const state = form.state.toLowerCase();
-      if (state.includes("abuja") || state.includes("fct")) {
-        const abujaDefault = shippingZones.find((z) => z.region === "Abuja") || null;
-        setMatchedZone(abujaDefault);
-      } else if (state.includes("lagos")) {
-        const lagosZone = shippingZones.find((z) => z.region === "Lagos");
-        setMatchedZone(lagosZone || null);
-      } else if (state) {
-        const otherZone = shippingZones.find((z) => z.region === "Other States");
-        setMatchedZone(otherZone || null);
-      } else {
-        setMatchedZone(null);
-      }
-    }
-  }, [form.address, form.city, form.state, shippingZones]);
-
-  // Dynamic shipping cost from matched zone
-  const dynamicShippingCost = matchedZone
-    ? matchedZone.price_max
-      ? Math.round((matchedZone.price_min + matchedZone.price_max) / 2)
-      : matchedZone.price_min
-    : Number(searchParams.get("shipping") || 3500);
-  const actualShippingCost = subtotal >= freeShippingThreshold ? 0 : dynamicShippingCost;
+  // Cart lines at CURRENT prices (kept in sync with the catalogue by the cart).
+  const priceLines = items.map((i) => ({ productId: i.product.id, price: i.product.price, quantity: i.quantity }));
+  const freeShippingCode = discountRule?.discount_type === "free_shipping";
+  // Shipping if the customer chooses "ship now" (also used for the label on that option)
+  const actualShippingCost = computeShipping({
+    zone: matchedZone, subtotal, freeThreshold: freeShippingThreshold, stockpile: false, freeShippingCode,
+  });
 
   useEffect(() => {
     if (user) {
@@ -208,12 +167,8 @@ function CheckoutContent() {
     }
   }, [user]);
 
-  // Costs
-  const discountAmount = discountType === "percentage"
-    ? (discountPct ? Math.round((subtotal * discountPct) / 100) : 0)
-    : discountType === "fixed"
-      ? discountValue
-      : 0;
+  // Costs (display estimate — the server recalculates the real amount when the order is placed)
+  const discountAmount = calcDiscount(discountRule, priceLines);
   const shippingCost = deliveryChoice === "stockpile" ? 0 : actualShippingCost;
   const total = subtotal - discountAmount + shippingCost;
   const shippingEstimate = matchedZone?.delivery_days || (form.state ? getShippingEstimate(form.state) : null);
@@ -267,6 +222,20 @@ function CheckoutContent() {
     return Object.keys(newErrors).length === 0;
   }
 
+  // Show the one-tap "continue with the rest" card for items that are sold.
+  function showSoldCard(soldNames: string[], remainingCount: number) {
+    const names = soldNames.join(", ");
+    const multiple = soldNames.length > 1;
+    setHeldBlock({
+      names: soldNames,
+      permanent: true,
+      message: `${names} ${multiple ? "have" : "has"} just been snapped up — ${multiple ? "they're" : "it's"} one-of-one, so ${multiple ? "they're" : "it's"} gone.` +
+        (remainingCount > 0
+          ? ` Don't lose the rest of your cart — check out the ${remainingCount > 1 ? "items" : "item"} still available.`
+          : ""),
+    });
+  }
+
   async function handlePlaceOrder(excludeIds: number[] = []) {
     // Re-validate before payment
     if (!form.phone.trim()) {
@@ -282,174 +251,73 @@ function CheckoutContent() {
       return;
     }
 
-    // Recompute money on just the items being ordered (mirrors the outer cost formula).
-    const isFullCart = orderItemsList.length === items.length;
-    const orderSubtotal = isFullCart ? subtotal : orderItemsList.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
-    const orderDiscountAmount = discountType === "percentage"
-      ? (discountPct ? Math.round((orderSubtotal * discountPct) / 100) : 0)
-      : discountType === "fixed"
-        ? Math.min(discountValue, orderSubtotal)
-        : 0;
-    const orderShippingCost = deliveryChoice === "stockpile" ? 0 : actualShippingCost;
-    const orderTotal = orderSubtotal - orderDiscountAmount + orderShippingCost;
+    // The total the customer was shown for exactly these items. The server works out the real
+    // amount itself and will refuse to charge MORE than this without telling them first.
+    const lines = orderItemsList.map((i) => ({ productId: i.product.id, price: i.product.price, quantity: i.quantity }));
+    const orderSubtotal = subtotalOf(lines);
+    const expectedTotal =
+      orderSubtotal -
+      calcDiscount(discountRule, lines) +
+      computeShipping({
+        zone: matchedZone, subtotal: orderSubtotal, freeThreshold: freeShippingThreshold,
+        stockpile: deliveryChoice === "stockpile", freeShippingCode,
+      });
 
     setSubmitting(true);
     setHeldBlock(null);
     try {
-      // Check if any items are sold before proceeding
-      const { createClient: createSB } = await import("@/lib/supabase/client");
-      const sb = createSB();
-      const productIds = orderItemsList.map((i) => i.product.id);
-      const { data: currentProducts } = await sb
-        .from("products")
-        .select("id, name, tag")
-        .in("id", productIds);
+      // The server prices the order from the database, validates the discount code, works out
+      // shipping from the address, holds the items, creates the order and starts the payment.
+      const res = await fetch("/api/orders/create", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({
+          items: orderItemsList.map((i) => ({ productId: i.product.id })),
+          customer: { name: form.name, phone: form.phone, email: form.email, address: form.address, city: form.city, state: form.state },
+          deliveryChoice,
+          discountCode,
+          expectedTotal,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
 
-      if (currentProducts) {
-        const soldOut = currentProducts.filter((p: any) => p.tag === "SOLD");
-        if (soldOut.length > 0) {
-          const soldNames: string[] = soldOut.map((p: any) => p.name);
-          const names = soldNames.join(", ");
-          const multiple = soldNames.length > 1;
-          const remaining = orderItemsList.length - soldNames.length;
-          setSubmitting(false);
-          // Same one-tap card as the held-item case, so the experience is consistent.
-          setHeldBlock({
-            names: soldNames,
-            permanent: true,
-            message: `${names} ${multiple ? "have" : "has"} just been snapped up — ${multiple ? "they're" : "it's"} one-of-one, so ${multiple ? "they're" : "it's"} gone.` +
-              (remaining > 0
-                ? ` Don't lose the rest of your cart — check out the ${remaining > 1 ? "items" : "item"} still available.`
-                : ""),
-          });
-          return;
-        }
-      }
-
-      const orderId = "TC-" + Math.random().toString(36).substring(2, 8).toUpperCase();
-      const fullAddress = [form.address, form.city, form.state].filter(Boolean).join(", ");
-      
-      // Check for existing active stockpile if user chose stockpile
-      let stockpileExpiry = new Date();
-      stockpileExpiry.setMonth(stockpileExpiry.getMonth() + 1);
-
-      if (deliveryChoice === "stockpile" && user) {
-        // Look for an existing stockpiled order within the last month
-        const existingStockpile = user.orders?.find(
-          (o) => o.status === "stockpiled" && o.stockpiledUntil && new Date(o.stockpiledUntil) > new Date()
-        );
-        if (existingStockpile?.stockpiledUntil) {
-          // Use the same deadline as the existing stockpile
-          stockpileExpiry = new Date(existingStockpile.stockpiledUntil);
-        }
-      }
-
-      const order: Order = {
-        orderId,
-        date: new Date().toISOString(),
-        items: orderItemsList.map((i) => ({
-          productId: i.product.id,
-          productName: i.product.name,
-          productImage: i.product.image,
-          size: i.size,
-          quantity: i.quantity,
-          price: i.product.price,
-        })),
-        subtotal: orderSubtotal,
-        shippingCost: orderShippingCost,
-        discountAmount: orderDiscountAmount,
-        total: orderTotal,
-        deliveryAddress: fullAddress,
-        payMethod: "paystack",
-        status: "pending",
-        isStockpile: deliveryChoice === "stockpile",
-        stockpiledUntil: deliveryChoice === "stockpile" ? stockpileExpiry.toISOString() : undefined,
-      };
-
-      // Save order to Supabase first
-      // Save order to Supabase directly (works for both guests and signed-in users)
-      const { data: orderRow, error: orderError } = await sb.from("orders").insert({
-        order_id: orderId,
-        user_id: supabaseUser?.id ?? null,
-        guest_phone: form.phone || null,
-        guest_name: form.name || null,
-        guest_email: form.email || null,
-        status: "pending",
-        subtotal: orderSubtotal,
-        shipping_cost: orderShippingCost,
-        discount_amount: orderDiscountAmount,
-        discount_code: discountCode || null,
-        total: orderTotal,
-        delivery_address: fullAddress,
-        pay_method: "paystack",
-        is_stockpile: deliveryChoice === "stockpile",
-        stockpiled_until: deliveryChoice === "stockpile" ? stockpileExpiry.toISOString() : null,
-      }).select("id").single();
-
-      if (orderError || !orderRow) {
-        console.error("Order save error:", orderError);
+      // Item(s) already sold — same one-tap card as a held item.
+      if (res.status === 409 && data.error === "item_sold") {
         setSubmitting(false);
-        alert("We couldn't create your order. Please try again. If this keeps happening, contact us.");
+        const soldNames: string[] = Array.isArray(data.soldItems) ? data.soldItems : [];
+        showSoldCard(soldNames, orderItemsList.length - soldNames.length);
         return;
       }
 
-      // Save order items
-      if (orderRow && order.items.length > 0) {
-        await sb.from("order_items").insert(
-          order.items.map((i) => ({
-            order_id: orderRow.id,
-            product_id: i.productId,
-            product_name: i.productName,
-            product_image: i.productImage,
-            size: i.size,
-            quantity: i.quantity,
-            price: i.price,
-          }))
-        );
-      }
-
-      // NOTE: discount usage is counted server-side once payment is confirmed
-      // (see /api/payments/verify and /api/payments/webhook). We intentionally
-      // do NOT increment here — that would count abandoned checkouts.
-
-      // Initialize Paystack payment
-      const payRes = await fetch("/api/payments/initialize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: form.email || `guest_${Date.now()}@thriftcollision.com`,
-          amount: orderTotal,
-          orderId,
-          metadata: {
-            customer_name: form.name,
-            phone: form.phone,
-            delivery_address: fullAddress,
-            is_stockpile: deliveryChoice === "stockpile",
-          },
-        }),
-      });
-
-      const payData = await payRes.json();
-
-      // One or more items are currently being checked out by someone else.
-      // Surface an inline card so the customer can drop them and grab the rest fast.
-      if (payRes.status === 409 && payData.error === "item_held") {
+      // Item(s) currently being checked out by someone else.
+      if (res.status === 409 && data.error === "item_held") {
         setSubmitting(false);
         setHeldBlock({
-          names: Array.isArray(payData.heldItems) ? payData.heldItems : [],
-          message: payData.message || "One of your items is currently being checked out by someone else.",
+          names: Array.isArray(data.heldItems) ? data.heldItems : [],
+          message: data.message || "One of your items is currently being checked out by someone else.",
         });
         return;
       }
 
-      if (!payRes.ok || !payData.authorization_url) {
+      // A price changed since the customer's cart was loaded — show the new price before charging.
+      if (res.status === 409 && data.error === "price_changed") {
         setSubmitting(false);
-        alert("Payment initialization failed: " + (payData.error || "Please try again"));
+        await refreshPrices();
+        alert(data.message || "Prices have been updated. Please review your order.");
+        return;
+      }
+
+      if (!res.ok || !data.authorization_url) {
+        setSubmitting(false);
+        alert(data.message || "We couldn't place your order. Please try again.");
         return;
       }
 
       // Redirect to Paystack — cart stays intact until payment is confirmed
-      window.location.href = payData.authorization_url;
+      window.location.href = data.authorization_url;
     } catch {
       setSubmitting(false);
       alert("Something went wrong placing your order. Please try again.");

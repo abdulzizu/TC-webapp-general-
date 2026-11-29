@@ -8,7 +8,8 @@ export type Product = {
   name: string;
   category: string;
   subcategory: string;
-  price: number;
+  price: number;         // the CURRENT selling price (what the customer pays)
+  originalPrice?: number | null; // the price before a markdown — shown struck through when higher than price
   size: string;          // single fixed size — one of one
   waist?: string;        // fixed waist e.g. 'W32"' or elastic range e.g. 'W28"–34"'
   length?: string;       // inseam/outseam length e.g. 'L30"'

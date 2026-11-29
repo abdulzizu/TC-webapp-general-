@@ -29,9 +29,11 @@ The happy path spans the checkout page, Paystack, and two server routes.
 
 1. **Checkout** (`src/app/checkout/page.tsx`)
    - Form fields: name, phone, email, address, city, state. Email is pre-filled and **read-only** for signed-in users (guaranteed present, can't be blanked); optional and editable for guests.
-   - Generates an order ID like `TC-XXXXXX`.
-   - Inserts a row into `orders` (with `user_id` for signed-in users, or `guest_*` fields), status `pending`, and inserts `order_items`.
-   - Kicks off payment via `POST /api/payments/initialize` (Paystack).
+   - Sends only product ids, the customer's details, the delivery choice and the discount code to `POST /api/orders/create`, plus the total the customer was shown. It never sends prices or totals as instructions.
+   - **The server is the single source of truth for money** (`src/app/api/orders/create/route.ts`). It: loads current prices from `products` (so markdowns apply and stale carts can't underpay); rejects sold or hidden items; validates the discount code (active, dates, redemption limit, minimum purchase, product scope, per-customer limit counted on PAID orders only); derives shipping from the address with the same `matchZone`/`computeShipping` functions the checkout uses (`src/lib/shipping.ts`); places the 5-minute hold; creates `orders` + `order_items`; and starts the Paystack payment for exactly the server-computed total. Any failure rolls back the order and releases the hold.
+   - If the server's total would be **higher** than the `expectedTotal` the customer saw (a price changed), it returns `409 price_changed` instead of charging more; the checkout refreshes prices and asks them to review.
+   - Order ids are generated server-side with a random, collision-checked `TC-XXXXXX`.
+   - The discount and shipping maths live in shared pure functions (`src/lib/pricing.ts`, `src/lib/shipping.ts`) used by the cart, the checkout and the server, so what the customer sees is what is charged.
 
 2. **Payment** — handled by Paystack. On return, the customer lands on `/payment/verify`.
 
@@ -55,9 +57,19 @@ The happy path spans the checkout page, Paystack, and two server routes.
 
 ---
 
+## Markdowns (reduced prices)
+
+`products.price` is always the **current selling price** — it's what the cart, checkout and server charge. `products.original_price` (nullable) is the price before a markdown and `marked_down_at` records when. The site shows the old price struck through, a "-11%" badge on photos and "You save ₦1,000" on the product page (`src/components/PriceTag.tsx`, `percentOff` in `src/lib/pricing.ts`).
+
+- **Setting one:** in the admin product editor just lower the price; `handleSave` stores the previous price as `original_price`. Further cuts keep comparing against the *first* original (9,000 → 8,000 → 7,000 still shows ₦9,000 struck through). Raising the price back to or above the original clears the markdown. The editor also has "Restore original price" and "Keep this price, remove strike-through".
+- **Discount codes stack** on top of a markdown (the code applies to the already-reduced price).
+- **Carts stay correct:** browsers keep a saved cart, so `cart-context` refreshes each item's price/sold status from the catalogue on load (`refreshPrices`), and the server re-prices every order regardless.
+
+---
+
 ## One-of-one payment holds (preventing double-purchase)
 
-Because items are single-unit, two people must never both pay for the same piece. Handled in `POST /api/payments/initialize` before redirecting to Paystack:
+Because items are single-unit, two people must never both pay for the same piece. Handled in `POST /api/orders/create` before the Paystack payment is started (the hold is claimed before the order row is created, so a blocked attempt leaves no abandoned order behind):
 
 - Each item in the order is claimed with a **race-safe conditional update**: set `held_until = now + 5 min` and `held_by_order = <orderId>` **only if** the row isn't sold and isn't already freshly held by a *different* order.
 - If any item can't be claimed (someone else holds it, or it's sold), the whole attempt is rolled back and the route returns `409 { error: "item_held", heldItems, message }`.

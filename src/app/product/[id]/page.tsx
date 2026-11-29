@@ -7,6 +7,7 @@ import { cloudinaryUrl } from "@/lib/cloudinary";
 import Link from "next/link";
 import MarqueeBanner from "@/components/MarqueeBanner";
 import Navbar from "@/components/Navbar";
+import { PriceTag, SaleBadge, SavingsLine } from "@/components/PriceTag";
 import { getProduct, PRODUCTS, type Product } from "@/lib/products";
 import { createClient } from "@/lib/supabase/client";
 import { useCart } from "@/lib/cart-context";
@@ -58,6 +59,7 @@ export default function ProductPage() {
             category: data.category,
             subcategory: data.subcategory,
             price: data.price,
+            originalPrice: data.original_price ?? null,
             size: data.size,
             waist: data.waist ?? undefined,
             length: data.length ?? undefined,
@@ -117,7 +119,7 @@ export default function ProductPage() {
         if (data && data.length > 0) {
           const mapped: Product[] = data.map((p: any) => ({
             id: p.id, name: p.name, category: p.category, subcategory: p.subcategory,
-            price: p.price, size: p.size, waist: p.waist ?? undefined, length: p.length ?? undefined,
+            price: p.price, originalPrice: p.original_price ?? null, size: p.size, waist: p.waist ?? undefined, length: p.length ?? undefined,
             elasticWaist: p.elastic_waist, colours: p.colours ?? [], tag: p.tag,
             image: p.image, images: p.images ?? [], description: p.description,
             available: p.available, pairsWith: p.pairs_with ?? [],
@@ -326,9 +328,10 @@ export default function ProductPage() {
               <h1 className="text-2xl sm:text-3xl font-bold text-[#1a1a1a] leading-tight mb-3">
                 {product.name}
               </h1>
-              <p className="text-3xl font-bold text-[#1a6b2f] mb-5">
-                ₦{product.price.toLocaleString()}
-              </p>
+              <div className="mb-5 space-y-2">
+                <PriceTag price={product.price} original={product.originalPrice} variant="hero" />
+                <SavingsLine price={product.price} original={product.originalPrice} />
+              </div>
 
               <p className="text-gray-600 leading-relaxed mb-6">{product.description}</p>
 
@@ -632,12 +635,13 @@ export default function ProductPage() {
                             {item.tag}
                           </span>
                         )}
+                        {item.tag !== "SOLD" && <SaleBadge price={item.price} original={item.originalPrice} className="absolute top-2 right-2" />}
                       </div>
                       <div className="p-3">
                         <p className="text-[10px] text-gray-400 uppercase tracking-widest mb-1">{item.subcategory}</p>
                         <p className="text-sm font-semibold text-[#1a1a1a] line-clamp-2 mb-1">{item.name}</p>
                         <div className="flex items-center justify-between">
-                          <p className="text-sm font-bold text-[#1a6b2f]">₦{item.price.toLocaleString()}</p>
+                          <PriceTag price={item.price} original={item.originalPrice} />
                           <span className="text-[10px] text-gray-400 border border-gray-200 rounded px-1.5 py-0.5">{item.size}</span>
                         </div>
                       </div>
@@ -655,7 +659,7 @@ export default function ProductPage() {
       {!isSoldOut && (
         <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 px-4 py-3 flex items-center gap-3 lg:hidden shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
           <div className="shrink-0">
-            <p className="text-lg font-bold text-[#1a6b2f]">₦{product.price.toLocaleString()}</p>
+            <PriceTag price={product.price} original={product.originalPrice} variant="row" />
             <p className="text-[10px] text-gray-400">Size: {product.size}</p>
           </div>
           <button

@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext, useEffect, useReducer, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useReducer, useState } from "react";
 import type { Product } from "./products";
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 
 export type CartItem = {
   product: Product;
@@ -17,7 +18,8 @@ type CartAction =
   | { type: "REMOVE"; id: number; size: string }
   | { type: "UPDATE_QTY"; id: number; size: string; quantity: number }
   | { type: "CLEAR" }
-  | { type: "HYDRATE"; items: CartItem[] };
+  | { type: "HYDRATE"; items: CartItem[] }
+  | { type: "SYNC"; fresh: Record<number, Partial<Product>> };
 
 function cartReducer(state: CartState, action: CartAction): CartState {
   switch (action.type) {
@@ -47,6 +49,14 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       return { items: [] };
     case "HYDRATE":
       return { items: action.items };
+    case "SYNC":
+      // Refresh each cart item's price/tag/availability from the live catalogue.
+      return {
+        items: state.items.map((i) => {
+          const fresh = action.fresh[i.product.id];
+          return fresh ? { ...i, product: { ...i.product, ...fresh } } : i;
+        }),
+      };
     default:
       return state;
   }
@@ -58,6 +68,8 @@ type CartContextType = {
   removeItem: (id: number, size: string) => void;
   updateQty: (id: number, size: string, quantity: number) => void;
   clearCart: () => void;
+  /** Re-read current prices (and sold status) for everything in the cart from the catalogue. */
+  refreshPrices: () => Promise<void>;
   totalItems: number;
   subtotal: number;
 };
@@ -70,16 +82,39 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, { items: [] });
   const [toast, setToast] = useState<{ name: string; image: string } | null>(null);
 
-  // Hydrate from localStorage on mount (persistent cart)
+  // Fetch the current price/tag for a set of products. A cart saved in the browser keeps the
+  // price it had when the item was added, so we refresh it (markdowns, price changes, sold items).
+  const syncIds = useCallback(async (ids: number[]) => {
+    if (ids.length === 0) return;
+    try {
+      const { data } = await createClient()
+        .from("products")
+        .select("id, name, price, original_price, tag, available, image")
+        .in("id", ids);
+      if (!data) return;
+      const fresh: Record<number, Partial<Product>> = {};
+      data.forEach((p: any) => {
+        fresh[p.id] = { name: p.name, price: p.price, originalPrice: p.original_price ?? null, tag: p.tag, available: p.available, image: p.image };
+      });
+      dispatch({ type: "SYNC", fresh });
+    } catch {}
+  }, []);
+
+  // Hydrate from localStorage on mount (persistent cart), then refresh prices from the catalogue
   useEffect(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored) as CartItem[];
         dispatch({ type: "HYDRATE", items: parsed });
+        syncIds(parsed.map((i) => i.product.id));
       }
     } catch {}
-  }, []);
+  }, [syncIds]);
+
+  const refreshPrices = useCallback(async () => {
+    await syncIds(state.items.map((i) => i.product.id));
+  }, [syncIds, state.items]);
 
   // Persist to localStorage on change
   useEffect(() => {
@@ -104,6 +139,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         removeItem: (id, size) => dispatch({ type: "REMOVE", id, size }),
         updateQty: (id, size, quantity) => dispatch({ type: "UPDATE_QTY", id, size, quantity }),
         clearCart: () => dispatch({ type: "CLEAR" }),
+        refreshPrices,
         totalItems,
         subtotal,
       }}

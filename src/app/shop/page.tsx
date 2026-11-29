@@ -8,6 +8,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import MarqueeBanner from "@/components/MarqueeBanner";
 import Navbar from "@/components/Navbar";
+import { PriceTag, SaleBadge } from "@/components/PriceTag";
 import { POPULAR_SEARCHES } from "@/lib/products";
 import { useProducts } from "@/lib/use-products";
 
@@ -257,12 +258,13 @@ function ShopContent() {
                       <div className="relative w-full aspect-square overflow-hidden bg-[#ede8d8]">
                         <Image src={cloudinaryUrl(item.image, 400)} alt={item.name} fill className="object-cover group-hover:scale-105 transition-transform duration-300" sizes="(max-width:640px) 50vw,(max-width:1024px) 33vw,25vw" />
                         {item.tag && <span className={`absolute top-2 left-2 text-[10px] font-bold tracking-wide px-2 py-0.5 rounded-full ${tagColor}`}>{item.tag}</span>}
+                        {!isSoldOut && <SaleBadge price={item.price} original={item.originalPrice} className="absolute top-2 right-2" />}
                       </div>
                       <div className="p-3">
                         <p className="text-[10px] text-gray-400 uppercase tracking-widest mb-1">{item.subcategory}</p>
                         <p className="text-sm font-semibold text-[#1a1a1a] leading-snug mb-2 line-clamp-2">{item.name}</p>
                         <div className="flex items-center justify-between">
-                          <p className="text-sm font-bold text-[#1a6b2f]">₦{item.price.toLocaleString()}</p>
+                          <PriceTag price={item.price} original={item.originalPrice} />
                           <div className="flex gap-1">
                             <span className="text-[9px] border border-gray-200 rounded px-1 py-0.5 text-gray-500">{item.size}</span>
                           </div>

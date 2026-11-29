@@ -290,47 +290,13 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  // ── saveOrder — writes order + items to Supabase ────────────
+  // ── saveOrder — updates the local view only ─────────────────
+  // Orders are created on the server (/api/orders/create). The browser must never insert
+  // orders itself: anything it could insert could also be tampered with (prices, totals).
   async function saveOrder(order: Order) {
     const updated = { ...(user ?? ({} as UserProfile)), orders: [order, ...(user?.orders ?? [])] };
     setUser(updated);
     lsSave(updated);
-
-    if (!supabaseUser && !order.orderId) return;
-
-    // Insert order row
-    const { data: orderRow, error } = await supabase.from("orders").insert({
-      order_id: order.orderId,
-      user_id: supabaseUser?.id ?? null,
-      guest_phone: supabaseUser ? null : (user?.phone ?? null),
-      guest_name: supabaseUser ? null : (user?.name ?? null),
-      status: order.status,
-      subtotal: order.subtotal,
-      shipping_cost: order.shippingCost,
-      discount_amount: order.discountAmount,
-      total: order.total,
-      delivery_address: order.deliveryAddress,
-      pay_method: order.payMethod,
-      is_stockpile: order.isStockpile,
-      stockpiled_until: order.stockpiledUntil ?? null,
-    }).select("id").single();
-
-    if (error || !orderRow) return;
-
-    // Insert order items
-    if (order.items.length > 0) {
-      await supabase.from("order_items").insert(
-        order.items.map((i) => ({
-          order_id: orderRow.id,
-          product_id: i.productId,
-          product_name: i.productName,
-          product_image: i.productImage,
-          size: i.size,
-          quantity: i.quantity,
-          price: i.price,
-        }))
-      );
-    }
   }
 
   // ── updateOrderStatus ───────────────────────────────────────

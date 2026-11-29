@@ -6,6 +6,7 @@ import Link from "next/link";
 import { cloudinaryUrl } from "@/lib/cloudinary";
 import Navbar from "@/components/Navbar";
 import MarqueeBanner from "@/components/MarqueeBanner";
+import { PriceTag, SaleBadge } from "@/components/PriceTag";
 import { createClient } from "@/lib/supabase/client";
 import { useProducts } from "@/lib/use-products";
 
@@ -339,6 +340,7 @@ function ProductCard({
     category: string;
     subcategory: string;
     price: number;
+    originalPrice?: number | null;
     size: string;
     tag: string;
     image: string;
@@ -378,6 +380,7 @@ function ProductCard({
             {item.tag}
           </span>
         )}
+        {!isSoldOut && <SaleBadge price={item.price} original={item.originalPrice} className="absolute top-2.5 right-2.5" />}
       </div>
 
       {/* Info */}
@@ -385,7 +388,7 @@ function ProductCard({
         <p className="text-[10px] text-[#6b7280] uppercase tracking-widest mb-1">{item.subcategory}</p>
         <p className="text-sm font-semibold text-[#1a1a1a] leading-snug mb-2 line-clamp-2">{item.name}</p>
         <div className="flex items-center justify-between">
-          <p className="text-sm font-bold text-[#1a6b2f]">₦{item.price.toLocaleString()}</p>
+          <PriceTag price={item.price} original={item.originalPrice} />
           <span className="text-[10px] text-[#6b7280] border border-[#6b7280]/30 rounded px-1.5 py-0.5">{item.size}</span>
         </div>
       </div>
@@ -396,14 +399,14 @@ function ProductCard({
 // ─── Essentials Carousel ─────────────────────────────────────────────────────
 
 function EssentialsCarousel() {
-  const [items, setItems] = useState<{ id: number; name: string; price: number; size: string; tag: string; image: string; subcategory: string }[]>([]);
+  const [items, setItems] = useState<{ id: number; name: string; price: number; original_price?: number | null; size: string; tag: string; image: string; subcategory: string }[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const supabase = createClient();
     supabase
       .from("products")
-      .select("id, name, price, size, tag, image, subcategory")
+      .select("id, name, price, original_price, size, tag, image, subcategory")
       .eq("suggest_essential", true)
       .eq("available", true)
       .order("created_at", { ascending: false })
@@ -495,7 +498,7 @@ function EssentialsCarousel() {
                   <p className="text-[10px] text-white/40 uppercase tracking-widest mb-1">{item.subcategory}</p>
                   <p className="text-sm font-semibold text-white leading-snug mb-1.5 line-clamp-2">{item.name}</p>
                   <div className="flex items-center justify-between">
-                    <p className="text-sm font-bold text-purple-400">₦{item.price.toLocaleString()}</p>
+                    <PriceTag price={item.price} original={item.original_price} variant="cardDark" />
                     <span className="text-[10px] text-white/40 border border-white/20 rounded px-1.5 py-0.5">{item.size}</span>
                   </div>
                 </div>

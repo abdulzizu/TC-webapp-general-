@@ -113,7 +113,7 @@ The admin dashboard (`src/app/admin/`) has these sections: `analytics` (drop per
 ### API routes (`src/app/api`)
 
 **Payments**
-- `POST /api/payments/initialize` — start a Paystack transaction
+- `POST /api/orders/create` — **the only way an order is created.** The server prices the items from the database, validates the discount code, works out shipping from the address, places the 5-minute hold, creates the order and starts the Paystack payment. It ignores any price or total sent by the browser.
 - `GET /api/payments/verify` — verify a payment, update order status, fire confirmation email
 - `POST /api/payments/webhook` — Paystack server-to-server events (signature-verified)
 
@@ -203,6 +203,11 @@ create policy "Anyone can read approved reviews" on public.reviews for select us
 alter table public.products
   add column if not exists held_until timestamptz,
   add column if not exists held_by_order text;
+
+-- Markdowns: the price before a reduction (shown struck through on the site)
+alter table public.products
+  add column if not exists original_price integer,
+  add column if not exists marked_down_at timestamptz;
 
 -- Off-site sale tracking (IG/WhatsApp/etc.)
 alter table public.products

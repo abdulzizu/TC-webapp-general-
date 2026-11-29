@@ -28,7 +28,7 @@ export function useProducts(): UseProductsResult {
 
     supabase
       .from("products")
-      .select("id, name, category, subcategory, price, size, waist, length, elastic_waist, colours, tag, image, available, visible_at")
+      .select("id, name, category, subcategory, price, original_price, size, waist, length, elastic_waist, colours, tag, image, available, visible_at")
       .eq("available", true)
       .order("id", { ascending: true })
       .then(({ data, error: dbError }) => {
@@ -43,6 +43,7 @@ export function useProducts(): UseProductsResult {
             category: p.category,
             subcategory: p.subcategory,
             price: p.price,
+            originalPrice: p.original_price ?? null,
             size: p.size,
             waist: p.waist ?? undefined,
             length: p.length ?? undefined,

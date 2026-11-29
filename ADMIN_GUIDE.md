@@ -80,6 +80,8 @@ Typical tasks:
 - **Tags** control the little labels shown on an item: `NEW`, `2 LEFT`, `1 LEFT`, `SOLD`, `ESSENTIAL`, `STAFF PICK`.
 - **Available** controls whether the item shows in the shop at all.
 
+**Reducing a price (markdown):** open the item and just lower the Price. The editor shows a preview — for example *₦9,000 struck through, ₦8,000, 11% off, save ₦1,000* — and when you save, customers see the old price crossed out with a "-11%" badge and "You save ₦1,000" on the item page. You don't need to type the old price; it's remembered for you. Cut it again later and it still compares against the original price. To end it, open the item and choose **Restore original price** (puts the price back) or **Keep this price, remove strike-through** (keeps the lower price but stops showing it as a sale). Discount codes still work on top of a marked-down price. The list shows the old price under the new one.
+
 **Marking an item SOLD (including IG/WhatsApp sales):** when you set an item's tag to **SOLD**, a "How was it sold?" picker appears — Website, Instagram, WhatsApp, In person, or Other. Pick where the sale happened. We record today as the sale date automatically, so off-site sales show up correctly in Analytics. If you re-edit an already-sold item, the original sale date is kept — you're only changing the channel.
 
 > This matters: without picking a channel, a sale you made on IG wouldn't be counted properly in your drop performance numbers.

@@ -23,6 +23,8 @@ type Product = {
   suggest_essential: boolean;
   sold_at: string | null;
   sold_channel: string | null;
+  original_price: number | null;   // price before a markdown (shown struck through on the site)
+  marked_down_at: string | null;   // when the latest markdown happened
 };
 
 type Pairing = { item: string; reason: string };
@@ -48,6 +50,8 @@ const EMPTY_PRODUCT: Omit<Product, "id"> & { pairs_with: Pairing[] } = {
   suggest_essential: false,
   sold_at: null,
   sold_channel: null,
+  original_price: null,
+  marked_down_at: null,
   pairs_with: [],
 };
 
@@ -163,6 +167,8 @@ export default function AdminProductsPage() {
       available: false,
       suggest_essential: false,
       tag: "NEW",
+      original_price: null,
+      marked_down_at: null,
       pairs_with: (p as any).pairs_with ?? [],
     });
     setCreating(true);
@@ -191,6 +197,25 @@ export default function AdminProductsPage() {
         payload.visible_at = new Date().toISOString();
       }
     }
+    // ── Markdown tracking ──────────────────────────────────────
+    // Lowering a price remembers the old one so the site can show it struck through.
+    // Raising it back to (or above) the original ends the markdown.
+    const newPrice = Math.round(productFields.price);
+    if (creating) {
+      payload.original_price = null;
+      payload.marked_down_at = null;
+    } else if (editing) {
+      const formOriginal = productFields.original_price ?? null;
+      if (newPrice < editing.price) {
+        // Keep the FIRST original price if it's already marked down (9,000 → 8,000 → 7,000 compares to 9,000)
+        payload.original_price = formOriginal && formOriginal > newPrice ? formOriginal : editing.price;
+        payload.marked_down_at = new Date().toISOString();
+      } else if (formOriginal && newPrice >= formOriginal) {
+        payload.original_price = null;
+        payload.marked_down_at = null;
+      }
+    }
+
     // ── Sold tracking ──────────────────────────────────────────
     // When an item is marked SOLD, stamp when it sold and via which channel,
     // so off-site sales (IG/WhatsApp) count accurately in analytics.
@@ -522,6 +547,44 @@ export default function AdminProductsPage() {
               <input value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#1a6b2f]" placeholder="e.g. M, L, 32" />
             </div>
           </div>
+
+          {/* Markdown: preview while typing a lower price, and controls once one is active */}
+          {(() => {
+            if (!editing) return null;
+            const reducing = form.price > 0 && form.price < editing.price;
+            const wasPrice = reducing
+              ? (form.original_price && form.original_price > form.price ? form.original_price : editing.price)
+              : form.original_price && form.original_price > form.price ? form.original_price : null;
+            if (!wasPrice) return null;
+            const off = Math.round(((wasPrice - form.price) / wasPrice) * 100);
+            return (
+              <div className="bg-red-50/60 border border-red-100 rounded-lg p-3 space-y-2">
+                <p className="text-xs font-semibold text-red-700">
+                  {reducing ? "Markdown preview" : "Currently marked down"}: customers will see{" "}
+                  <span className="line-through text-gray-600">₦{wasPrice.toLocaleString()}</span>{" "}
+                  <span className="font-bold">₦{form.price.toLocaleString()}</span> ({off}% off, save ₦{(wasPrice - form.price).toLocaleString()})
+                </p>
+                {!reducing && form.original_price && (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, price: f.original_price as number, original_price: null, marked_down_at: null }))}
+                      className="text-xs font-semibold px-3 py-1.5 rounded-full border border-gray-300 bg-white hover:border-[#1a6b2f] hover:text-[#1a6b2f] transition"
+                    >
+                      Restore original price (₦{form.original_price.toLocaleString()})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, original_price: null, marked_down_at: null }))}
+                      className="text-xs font-semibold px-3 py-1.5 rounded-full border border-gray-300 bg-white hover:border-[#1a6b2f] hover:text-[#1a6b2f] transition"
+                    >
+                      Keep ₦{form.price.toLocaleString()}, remove strike-through
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Waist + Length (pants) */}
           <div className="grid grid-cols-3 gap-3">
@@ -1002,7 +1065,12 @@ export default function AdminProductsPage() {
                     </td>
                     <td className="px-4 py-2 font-medium text-[#1a1a1a]">{p.name}</td>
                     <td className="px-4 py-2 text-gray-500">{p.subcategory}</td>
-                    <td className="px-4 py-2 text-right font-semibold">₦{p.price.toLocaleString()}</td>
+                    <td className="px-4 py-2 text-right font-semibold">
+                      ₦{p.price.toLocaleString()}
+                      {p.original_price && p.original_price > p.price && (
+                        <span className="block text-[10px] font-normal text-gray-500 line-through">₦{p.original_price.toLocaleString()}</span>
+                      )}
+                    </td>
                     <td className="px-4 py-2 text-center">
                       <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                         p.tag === "SOLD" ? "bg-red-100 text-red-600" :

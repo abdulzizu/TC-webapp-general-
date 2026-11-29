@@ -6,16 +6,22 @@ import Link from "next/link";
 import MarqueeBanner from "@/components/MarqueeBanner";
 import Navbar from "@/components/Navbar";
 import { useCart } from "@/lib/cart-context";
+import { PriceTag } from "@/components/PriceTag";
+import { discountAmount as calcDiscount, type DiscountRule } from "@/lib/pricing";
 import { createClient } from "@/lib/supabase/client";
 
 export default function CartPage() {
-  const { items, removeItem, subtotal } = useCart();
+  const { items, removeItem, subtotal, refreshPrices } = useCart();
   const [discountCode, setDiscountCode] = useState("");
-  const [appliedDiscount, setAppliedDiscount] = useState<{ code: string; pct: number; type: string; value: number } | null>(null);
+  const [appliedDiscount, setAppliedDiscount] = useState<{ code: string; pct: number; type: string; value: number; scope?: string; productIds?: number[] } | null>(null);
   const [discountError, setDiscountError] = useState("");
   const [validating, setValidating] = useState(false);
   const [freeShippingThreshold, setFreeShippingThreshold] = useState(65000);
   const [soldOutItems, setSoldOutItems] = useState<string[]>([]);
+
+  // Pick up any price changes / markdowns made since these items were added to the cart
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { refreshPrices(); }, []);
 
   // Check for sold-out items in cart
   useEffect(() => {
@@ -47,14 +53,15 @@ export default function CartPage() {
       .then(({ data }) => { if (data) setFreeShippingThreshold(Number(data.value)); });
   });
 
-  const isFreeShipping = subtotal >= freeShippingThreshold;
-  const discountAmount = appliedDiscount
-    ? appliedDiscount.type === "percentage"
-      ? Math.round((subtotal * appliedDiscount.value) / 100)
-      : appliedDiscount.type === "fixed"
-        ? appliedDiscount.value
-        : 0
-    : 0;
+  const isFreeShipping = subtotal >= freeShippingThreshold || appliedDiscount?.type === "free_shipping";
+  // Same calculation the checkout and the server use (respects codes limited to certain products).
+  const appliedRule: DiscountRule | null = appliedDiscount
+    ? { discount_type: appliedDiscount.type, discount_value: appliedDiscount.value, product_scope: appliedDiscount.scope, product_ids: appliedDiscount.productIds }
+    : null;
+  const discountAmount = calcDiscount(
+    appliedRule,
+    items.map((i) => ({ productId: i.product.id, price: i.product.price, quantity: i.quantity }))
+  );
   const total = subtotal - discountAmount;
 
   async function applyDiscount() {
@@ -117,6 +124,8 @@ export default function CartPage() {
       pct: data.discount_type === "percentage" ? data.discount_value : 0,
       type: data.discount_type,
       value: data.discount_value,
+      scope: data.product_scope,
+      productIds: data.product_ids ?? [],
     });
     setDiscountError("");
   }
@@ -181,7 +190,7 @@ export default function CartPage() {
                     </button>
                   </div>
                   <div className="flex items-center justify-between mt-3">
-                    <p className="font-bold text-[#1a6b2f] text-base">₦{item.product.price.toLocaleString()}</p>
+                    <PriceTag price={item.product.price} original={item.product.originalPrice} variant="row" />
                   </div>
                 </div>
               </div>
@@ -215,7 +224,7 @@ export default function CartPage() {
                   <button onClick={applyDiscount} className="btn-tc-primary px-4 py-2 text-xs rounded-full">Apply</button>
                 </div>
                 {discountError && <p className="text-red-500 text-xs mt-1" role="alert">{discountError}</p>}
-                {appliedDiscount && <p className="text-[#1a6b2f] text-xs mt-1 font-semibold" role="status">✓ {appliedDiscount.code} — {appliedDiscount.pct}% off applied</p>}
+                {appliedDiscount && <p className="text-[#1a6b2f] text-xs mt-1 font-semibold" role="status">✓ {appliedDiscount.code} — {appliedDiscount.type === "percentage" ? `${appliedDiscount.value}% off` : appliedDiscount.type === "fixed" ? `₦${appliedDiscount.value.toLocaleString()} off` : "free shipping"} applied</p>}
               </div>
 
               {/* Shipping */}
@@ -253,7 +262,7 @@ export default function CartPage() {
               </div>
 
               <Link
-                href={`/checkout${appliedDiscount ? `?discount=${appliedDiscount.type === "percentage" ? appliedDiscount.value : 0}&code=${appliedDiscount.code}&dtype=${appliedDiscount.type}&dvalue=${appliedDiscount.value}` : ""}`}
+                href={`/checkout${appliedDiscount ? `?discount=${appliedDiscount.type === "percentage" ? appliedDiscount.value : 0}&code=${appliedDiscount.code}&dtype=${appliedDiscount.type}&dvalue=${appliedDiscount.value}${appliedDiscount.scope === "specific" && appliedDiscount.productIds?.length ? `&elig=${appliedDiscount.productIds.join(",")}` : ""}` : ""}`}
                 className="block w-full py-4 text-center bg-[#1a6b2f] text-white font-bold rounded-full hover:bg-[#104020] transition-colors shadow-lg shadow-[#1a6b2f]/20 text-sm"
               >
                 Proceed to Checkout
