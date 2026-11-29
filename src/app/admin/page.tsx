@@ -12,7 +12,12 @@ type Metrics = {
   totalCustomers: number;
   totalLeads: number;
   revenue: number;
+  averageOrder: number;
+  unpaidCheckouts: number;
 };
+
+// An order only counts as a real sale once payment is confirmed.
+const PAID_STATUSES = ["processing", "stockpiled", "shipped", "delivered"];
 
 export default function AdminOverview() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
@@ -57,17 +62,22 @@ export default function AdminOverview() {
       const prods = products ?? [];
       const ords = orders;
 
+      // Revenue / order counts use PAID orders only. Unpaid "pending" checkouts
+      // (people who reached payment and didn't pay) used to be counted as revenue.
+      const paidOrders = ords.filter((o: any) => PAID_STATUSES.includes(o.status));
+      const paidRevenue = paidOrders.reduce((sum: number, o: any) => sum + (o.total ?? 0), 0);
+
       setMetrics({
         totalProducts: prods.length,
         availableProducts: prods.filter((p: any) => p.available && p.tag !== "SOLD").length,
         soldOutProducts: prods.filter((p: any) => p.tag === "SOLD").length,
-        totalOrders: ords.length,
+        totalOrders: paidOrders.length,
         processingOrders: ords.filter((o: any) => o.status === "processing").length,
         totalCustomers: customerCount ?? 0,
         totalLeads: leadCount ?? 0,
-        revenue: ords
-          .filter((o: any) => o.status !== "unsuccessful")
-          .reduce((sum: number, o: any) => sum + (o.total ?? 0), 0),
+        revenue: paidRevenue,
+        averageOrder: paidOrders.length > 0 ? Math.round(paidRevenue / paidOrders.length) : 0,
+        unpaidCheckouts: ords.filter((o: any) => o.status === "pending").length,
       });
 
       setRecentOrders(ords.slice(0, 5));
@@ -94,8 +104,8 @@ export default function AdminOverview() {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-bold text-[#1a1a1a]">Overview</h1>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          {Array.from({ length: 10 }).map((_, i) => (
             <div key={i} className="bg-white rounded-xl p-5 border border-gray-100 animate-pulse">
               <div className="h-3 w-16 bg-gray-200 rounded mb-3" />
               <div className="h-7 w-12 bg-gray-200 rounded" />
@@ -112,11 +122,13 @@ export default function AdminOverview() {
     { label: "Total Products", value: m.totalProducts, color: "text-[#1a1a1a]" },
     { label: "Available", value: m.availableProducts, color: "text-[#1a6b2f]" },
     { label: "Sold", value: m.soldOutProducts, color: "text-red-500" },
-    { label: "Total Orders", value: m.totalOrders, color: "text-[#1a1a1a]" },
+    { label: "Paid Orders", value: m.totalOrders, color: "text-[#1a1a1a]" },
     { label: "Processing", value: m.processingOrders, color: "text-amber-600" },
     { label: "Customers", value: m.totalCustomers, color: "text-[#1a1a1a]" },
     { label: "Drop Leads", value: m.totalLeads, color: "text-[#1a6b2f]" },
-    { label: "Revenue", value: `₦${m.revenue.toLocaleString()}`, color: "text-[#1a6b2f]" },
+    { label: "Revenue (paid)", value: `₦${m.revenue.toLocaleString()}`, color: "text-[#1a6b2f]" },
+    { label: "Average Order", value: `₦${m.averageOrder.toLocaleString()}`, color: "text-[#1a6b2f]" },
+    { label: "Unpaid Checkouts", value: m.unpaidCheckouts, color: "text-gray-400" },
   ];
 
   return (
@@ -124,7 +136,7 @@ export default function AdminOverview() {
       <h1 className="text-2xl font-bold text-[#1a1a1a]">Overview</h1>
 
       {/* Metric cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {cards.map((card) => (
           <div key={card.label} className="bg-white rounded-xl p-5 border border-gray-100">
             <p className="text-xs text-gray-500 font-medium uppercase tracking-wide">{card.label}</p>
